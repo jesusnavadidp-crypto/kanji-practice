@@ -77,6 +77,56 @@ check('Gesture handler ignores component gestures, multi-touch and cancellation'
   start();events.touchcancel();end();assert.equal(moved,1);
   start(false,[{clientX:100,clientY:0},{clientX:120,clientY:0}]);end();assert.equal(moved,1);
 });
+check('Swipes can start on chip buttons but not on text controls', () => {
+  const events={}; let moved=0;
+  W.Ui.onHorizontalSwipe({addEventListener:(name,fn)=>events[name]=fn},40,()=>moved++);
+  const swipeFrom=tag=>{
+    events.touchstart({touches:[{clientX:100,clientY:0}],target:{closest:selector=>selector.split(', ').includes(tag)}});
+    events.touchend({touches:[],changedTouches:[{clientX:0,clientY:0}]});
+  };
+  swipeFrom('button'); assert.equal(moved,1);
+  swipeFrom('input'); assert.equal(moved,1);
+});
+check('Practice keeps its cycle when the pool changes mid-way', () => {
+  S.replaceProgressBundle({version:2,chars:{}});
+  for (const char of pool) S.setStudying(char,true,{isKanji:true});
+  W.TestView.refreshTestIfEmpty();
+  card.onAnswer(true);
+  const dealt=new Set();
+  const take=()=>{assert.ok(!dealt.has(card.char),`${card.char} repeated within a cycle`);dealt.add(card.char);card.onAnswer(true);};
+  // Finish whatever cycle is under way, then start counting from a fresh one.
+  for(let i=0;i<pool.length;i++) card.onAnswer(true);
+  W.TestView.renderTestView(dataset,()=>{});
+  for(let i=0;i<5;i++) take();
+  const unseen=pool.filter(c=>!dealt.has(c)&&c!==card.char);
+  S.setExcludedFromTests(unseen[0],true); W.TestView.refreshTestIfEmpty();
+  for(let i=0;i<pool.length-6;i++) take();
+  assert.equal(dealt.size,pool.length-1);
+});
+check('A new practice cycle does not open with what just ended the last one', () => {
+  S.replaceProgressBundle({version:2,chars:{}});
+  for (const char of pool) S.setStudying(char,true,{isKanji:true});
+  W.TestView.renderTestView(dataset,()=>{});
+  const seen=[];
+  for(let i=0;i<pool.length*200;i++) {seen.push(card.char);card.onAnswer(true);}
+  for(let i=0;i<seen.length;i++) assert.ok(!seen.slice(Math.max(0,i-5),i).includes(seen[i]));
+});
+load('js/srsView.js');
+check('SRS keeps the two tracks of a kanji apart and sends failures back', () => {
+  for(const size of [1,2,3,6,20]) {
+    const cards=Array.from({length:size},(_,i)=>[{char:`k${i}`,track:'meaning'},{char:`k${i}`,track:'writing'}]).flat();
+    for(let run=0;run<500;run++) {
+      const queue=W.SrsView.buildQueue(cards);
+      assert.equal(new Set(queue).size,cards.length);
+      // Small queues can't reach the full gap; they must still never touch.
+      const gap=size>=10?5:size>1?2:1;
+      queue.forEach((c,i)=>assert.ok(!queue.slice(Math.max(0,i-gap+1),i).some(p=>p.char===c.char)));
+    }
+  }
+  const [a,b,c,d,a2]=['a','b','c','d','a'].map(char=>({char}));
+  assert.deepEqual([...W.SrsView.requeue([b,c,d,a2],a)],[b,c,a2,d,a]);
+  assert.deepEqual([...W.SrsView.requeue([b,a2],a)],[b,a2,a]);
+});
 check('Progress uses bundled denominators and actual SRS levels for excluded kanji', () => {
   S.replaceProgressBundle({version:2,chars:{'一':{studying:true,excludedFromTests:true,srs:{meaning:{level:0,nextSrsReviewDate:today},writing:{level:0,nextSrsReviewDate:today}}}}});
   load('js/progressView.js'); W.ProgressView.init(dataset);

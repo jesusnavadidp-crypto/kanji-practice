@@ -659,16 +659,6 @@ main {
   border-width: 2px;
 }
 
-.chip-row-scroll {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.chip-row-scroll .chip {
-  flex-shrink: 0;
-}
-
 .kanji-toolbar {
   display: flex;
   align-items: center;
@@ -1651,12 +1641,7 @@ main {
   padding-top: 0;
 }
 
-/* Component browsing must not require a navigation gesture on phones. */
 @media (max-width: 700px) {
-  .chip-row-scroll {
-    flex-wrap: wrap;
-    overflow-x: visible;
-  }
   .app-title { min-width: 0; }
   .header-actions { gap: 6px; }
 }
@@ -1674,10 +1659,34 @@ main {
   @keyframes goal-arrive { from { opacity: 0; transform: translate(-50%, -16px) scale(.85); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 }
 :root[data-theme="halloween"] body::before {
-  opacity: .04;
+  opacity: .06;
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='black' stroke-width='1.5'%3E%3Cellipse cx='32' cy='36' rx='19' ry='16'/%3E%3Cellipse cx='32' cy='36' rx='9' ry='16'/%3E%3Cpath d='M32 20q-3-10 7-12'/%3E%3C/g%3E%3C/svg%3E");
 }
 :root[data-theme="christmas"] body::before {
-  opacity: .04;
+  opacity: .06;
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='M32 8 19 27h7L15 43h14v11h6V43h14L38 27h7Z'/%3E%3C/g%3E%3C/svg%3E");
 }
+
+/* Seasonal presets paint the header solid in the page's color family. Only the
+   title and idle tabs sit directly on it; badges and buttons get a surface so
+   they stay readable, and the dropdown menu keeps its own colors. */
+:root:is([data-theme="halloween"], [data-theme="christmas"]) .app-header {
+  background: var(--header-bg);
+  border-bottom-color: var(--header-bg);
+}
+:root:is([data-theme="halloween"], [data-theme="christmas"]) .app-header h1,
+:root:is([data-theme="halloween"], [data-theme="christmas"]) .app-header h1 span,
+:root:is([data-theme="halloween"], [data-theme="christmas"]) .app-header .tab:not(.active) {
+  color: var(--surface);
+}
+:root:is([data-theme="halloween"], [data-theme="christmas"]) .app-header .tab.active {
+  background: var(--surface);
+  color: var(--accent);
+}
+:root:is([data-theme="halloween"], [data-theme="christmas"]) .app-header :is(.counter-badge:not(.goal-complete), #settings-menu-btn) {
+  background: var(--surface);
+}
+:root:is([data-theme="halloween"], [data-theme="christmas"]) .app-header :focus-visible:not(.menu-item) {
+  outline-color: var(--surface);
+}
+.theme-setting.hidden { display: none; }

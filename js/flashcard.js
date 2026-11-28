@@ -1,6 +1,6 @@
 // The one review card, shared by Practice Test and SRS Review (so the two can't
 // drift apart), plus the small session helpers both of those views need: the
-// adjacent-duplicate shuffle fix and the bottom-tab hiding rule.
+// shuffle and the bottom-tab hiding rule.
 // The card never grades anything itself — it reports taps through callbacks
 // and the owning view decides what a ✓/✗ means.
 // Plain script (no ES modules), exposed as window.Flashcard — see state.js for why.
@@ -10,28 +10,6 @@ window.Flashcard = (() => {
   const { icons, escapeHtml, excludeToggleHtml, bindExcludeToggle } = window.Ui;
 
   const MAX_PROMPT_MEANINGS = 3;
-
-  // Best-effort: swaps a card that landed next to an identical one with a
-  // different card elsewhere. Prefers a later slot (a swap made there is
-  // re-checked by this same forward pass); falls back to an earlier one when
-  // the duplicate landed at the very end of the list, with nothing after it
-  // to swap with. Can't always fully resolve (e.g. a list that's
-  // overwhelmingly one character), but handles the typical case.
-  // `previous` is the card dealt just before this list, so the seam between two
-  // consecutive lists gets the same treatment as any other adjacent pair.
-  // `keyOf` maps a card to what must not repeat back to back (default: itself).
-  const dedupeAdjacent = (list, previous, keyOf = (card) => card) => {
-    const deduped = [...list];
-    const keyAt = (i) => keyOf(deduped[i]);
-    for (let i = 0; i < deduped.length; i++) {
-      const before = i === 0 ? (previous === undefined || previous === null ? null : keyOf(previous)) : keyAt(i - 1);
-      if (before === null || keyAt(i) !== before) continue;
-      let swapIdx = deduped.findIndex((c, idx) => idx > i && keyOf(c) !== keyAt(i));
-      if (swapIdx === -1) swapIdx = deduped.findIndex((c, idx) => idx < i - 1 && keyOf(c) !== keyAt(i));
-      if (swapIdx !== -1) [deduped[i], deduped[swapIdx]] = [deduped[swapIdx], deduped[i]];
-    }
-    return deduped;
-  };
 
   const shuffle = (list) => {
     const shuffled = [...list];
@@ -176,5 +154,5 @@ window.Flashcard = (() => {
     });
   };
 
-  return { render, dedupeAdjacent, shuffle, setBottomTabsHidden };
+  return { render, shuffle, setBottomTabsHidden };
 })();

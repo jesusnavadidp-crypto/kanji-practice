@@ -190,7 +190,7 @@ window.DetailPanel = (() => {
 
       ${entry.components.length ? `<div class="detail-section">
         <h3>Sub-components</h3>
-        <div class="chip-grid chip-row-scroll">${entry.components.map((c) => chipHtml(c)).join('')}</div>
+        <div class="chip-grid">${entry.components.map((c) => chipHtml(c)).join('')}</div>
       </div>` : ''}
 
     `;

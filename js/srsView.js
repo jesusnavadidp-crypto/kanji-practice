@@ -8,7 +8,7 @@ window.SrsView = (() => {
   const { isExcludedFromTests, getDueCards, getStudyingChars, getSrs, gradeTrack } = window.State;
   const { icons, srsTracksHtml } = window.Ui;
   const { today, daysBetween } = window.Srs;
-  const { render: renderFlashcard, dedupeAdjacent, shuffle, setBottomTabsHidden } = window.Flashcard;
+  const { render: renderFlashcard, shuffle, setBottomTabsHidden } = window.Flashcard;
 
   const container = document.getElementById('srs-view');
   let dataset = null;
@@ -23,14 +23,46 @@ window.SrsView = (() => {
   let revealed = false;
   let finished = false;
 
-  const sameChar = (card) => card.char;
+  // A kanji's two tracks give each other away, so they are kept at least this
+  // many places apart (or as far apart as a short queue allows).
+  const SIBLING_GAP = 5;
 
-  // Shuffled, with the same char's two tracks kept apart where possible.
-  const buildQueue = (cards) => dedupeAdjacent(shuffle(cards), null, sameChar);
+  // Places one track of every kanji in random order, then drops each second
+  // track into a random slot that respects the gap. Later insertions can only
+  // push a pair further apart.
+  const buildQueue = (cards) => {
+    const queue = [];
+    const seen = new Set();
+    const second = [];
+    for (const card of shuffle(cards)) {
+      if (seen.has(card.char)) second.push(card);
+      else {
+        seen.add(card.char);
+        queue.push(card);
+      }
+    }
+    for (const card of second) {
+      const sibling = queue.findIndex((c) => c.char === card.char);
+      const slots = Array.from({ length: queue.length + 1 }, (_, slot) => ({
+        slot,
+        distance: slot <= sibling ? sibling - slot + 1 : slot - sibling,
+      }));
+      const needed = Math.min(SIBLING_GAP, Math.max(...slots.map((s) => s.distance)));
+      const allowed = slots.filter((s) => s.distance >= needed);
+      queue.splice(allowed[Math.floor(Math.random() * allowed.length)].slot, 0, card);
+    }
+    return queue;
+  };
 
-  // A failed card goes to the back, again keeping a char's tracks apart where
-  // possible (a lone remaining card can't avoid repeating itself).
-  const requeue = (rest, card) => dedupeAdjacent([...rest, card], null, sameChar);
+  // A failed card goes to the back. If its other track is last in line, that
+  // one moves up a place so the two don't touch, as long as doing so leaves
+  // the next card unchanged. The failed card itself never moves forward.
+  const requeue = (rest, card) => {
+    const queue = [...rest];
+    const last = queue.length - 1;
+    if (last >= 2 && queue[last].char === card.char) [queue[last - 1], queue[last]] = [queue[last], queue[last - 1]];
+    return [...queue, card];
+  };
 
   // Whole days until the earliest upcoming review among studying kanji, or
   // null when nothing is scheduled.

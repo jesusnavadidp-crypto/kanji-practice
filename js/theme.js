@@ -1,4 +1,5 @@
-// One saved accent, shared across all views. Answer green/red remain semantic.
+// One saved accent or seasonal preset, shared across all views. Answer
+// green/red remain semantic.
 window.Theme = (() => {
   const { getThemeColor, getThemePreset, DEFAULT_THEME_COLOR, onChange } = window.State;
   const rgb = (hex) => hex.match(/[0-9a-f]{2}/gi).map((part) => parseInt(part, 16));
@@ -32,18 +33,52 @@ window.Theme = (() => {
     });
     return values;
   };
+  // Seasonal presets are two-tone, so they can't be derived from one color:
+  // one family dresses the page (background, header, accent, pattern) and a
+  // contrasting one is the tile scale, still a single hue from light to deep.
+  // `bands` rows are [bg, border, ink] for bands 1-3.
+  const seasonal = ({ page, bands }) => {
+    const values = { ...page };
+    bands.forEach(([bg, border, ink], i) => {
+      values[`--band-${i + 1}-bg`] = bg;
+      values[`--band-${i + 1}-border`] = border;
+      values[`--band-${i + 1}-ink`] = ink;
+    });
+    return values;
+  };
+  const PRESETS = {
+    // Cranberry page, pine-green tiles.
+    christmas: seasonal({
+      page: {
+        '--bg': '#f0d5d6', '--border': '#d9aeb1', '--hover': '#f8e8e9', '--muted': '#6d474c',
+        '--accent': '#98192e', '--accent-soft': '#fbe9eb', '--header-bg': '#8c1c2b', '--pastel-blue-line': '#8c1c2b',
+      },
+      bands: [['#e4f2e7', '#6aa57e', '#1c5936'], ['#c2e2cb', '#3c8057', '#124528'], ['#9bceac', '#1d5c39', '#0b2f1b']],
+    }),
+    // Twilight-purple page, pumpkin tiles.
+    halloween: seasonal({
+      page: {
+        '--bg': '#ddd2ec', '--border': '#bcaad6', '--hover': '#eee8f6', '--muted': '#514166',
+        '--accent': '#5f2787', '--accent-soft': '#f0e8f8', '--header-bg': '#351b4d', '--pastel-blue-line': '#351b4d',
+      },
+      bands: [['#fff0dc', '#d2822f', '#793c00'], ['#ffd9a6', '#a95a0c', '#5f2e00'], ['#ffb760', '#874200', '#391b00']],
+    }),
+  };
+  // Every variable any theme may set, so switching never leaves one behind.
+  const THEMED_KEYS = [...new Set([DEFAULT_THEME_COLOR, ...Object.values(PRESETS)]
+    .flatMap((theme) => Object.keys(typeof theme === 'string' ? palette(theme) : theme)))];
   const apply = () => {
     const preset = getThemePreset();
     document.documentElement.dataset.theme = preset;
-    const color = { halloween: '#b85b12', christmas: '#226746' }[preset] || getThemeColor();
-    const values = palette(color);
-    for (const [key, value] of Object.entries(values)) {
-      // Reset preserves the original blue scale; links now share its hue too.
-      if (color === DEFAULT_THEME_COLOR) document.documentElement.style.removeProperty(key);
-      else document.documentElement.style.setProperty(key, value);
+    const color = getThemeColor();
+    // The default blue comes straight from styles.css, so it sets nothing.
+    const values = PRESETS[preset] || (color === DEFAULT_THEME_COLOR ? {} : palette(color));
+    for (const key of THEMED_KEYS) {
+      if (values[key]) document.documentElement.style.setProperty(key, values[key]);
+      else document.documentElement.style.removeProperty(key);
     }
   };
   apply();
   onChange(apply);
-  return { palette, contrast };
+  return { palette, contrast, PRESETS };
 })();

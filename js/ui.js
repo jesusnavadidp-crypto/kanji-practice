@@ -124,14 +124,15 @@ window.Ui = (() => {
 
   // Calls `onSwipe(+1)` for a leftward swipe over `el` and `onSwipe(-1)` for a
   // rightward one. Ignores gestures that are mostly vertical, so it doesn't
-  // fight scrolling.
+  // fight scrolling. Buttons must stay swipeable: the tab grids are almost
+  // entirely chip buttons, and a real swipe never fires their click.
   const onHorizontalSwipe = (el, thresholdPx, onSwipe) => {
     let startX = 0;
     let startY = 0;
     let tracking = false;
 
     el.addEventListener('touchstart', (e) => {
-      tracking = e.touches.length === 1 && !e.target.closest('input, textarea, select, button, a, [contenteditable], .chip-row-scroll');
+      tracking = e.touches.length === 1 && !e.target.closest('input, textarea, select, [contenteditable]');
       if (!tracking) return;
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;

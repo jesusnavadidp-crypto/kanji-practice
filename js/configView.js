@@ -112,7 +112,7 @@ window.ConfigView = (() => {
         <label class="form-field"><span>Theme</span><select id="theme-preset">
           ${[['single', 'Single color'], ['halloween', 'Halloween'], ['christmas', 'Christmas']].map(([id, label]) => `<option value="${id}" ${getThemePreset() === id ? 'selected' : ''}>${label}</option>`).join('')}
         </select></label>
-        <div class="theme-setting">
+        <div class="theme-setting${getThemePreset() === 'single' ? '' : ' hidden'}">
           <label for="theme-color">Theme color</label>
           <input type="color" id="theme-color" value="${getThemeColor()}" />
           <button type="button" class="theme-reset" id="theme-reset" ${getThemeColor() === DEFAULT_THEME_COLOR && getThemePreset() === 'single' ? 'disabled' : ''}>Reset to blue</button>
@@ -168,6 +168,8 @@ window.ConfigView = (() => {
   onChange(() => {
     const preset = container.querySelector('#theme-preset');
     if (preset) preset.value = getThemePreset();
+    // The picker only drives the single-color theme; a season has its own colors.
+    container.querySelector('.theme-setting')?.classList.toggle('hidden', getThemePreset() !== 'single');
     const goal = container.querySelector('#daily-goal');
     if (goal && document.activeElement !== goal) goal.value = getDailyGoal();
     const picker = container.querySelector('#theme-color');
