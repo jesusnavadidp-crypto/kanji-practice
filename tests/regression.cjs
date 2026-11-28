@@ -77,25 +77,96 @@ check('Gesture handler ignores component gestures, multi-touch and cancellation'
   start();events.touchcancel();end();assert.equal(moved,1);
   start(false,[{clientX:100,clientY:0},{clientX:120,clientY:0}]);end();assert.equal(moved,1);
 });
+check('Swipes can start on chip buttons but not on text controls', () => {
+  const events={}; let moved=0;
+  W.Ui.onHorizontalSwipe({addEventListener:(name,fn)=>events[name]=fn},40,()=>moved++);
+  const swipeFrom=tag=>{
+    events.touchstart({touches:[{clientX:100,clientY:0}],target:{closest:selector=>selector.split(', ').includes(tag)}});
+    events.touchend({touches:[],changedTouches:[{clientX:0,clientY:0}]});
+  };
+  swipeFrom('button'); assert.equal(moved,1);
+  swipeFrom('input'); assert.equal(moved,1);
+});
+check('Practice keeps its cycle when the pool changes mid-way', () => {
+  S.replaceProgressBundle({version:2,chars:{}});
+  for (const char of pool) S.setStudying(char,true,{isKanji:true});
+  W.TestView.refreshTestIfEmpty();
+  card.onAnswer(true);
+  const dealt=new Set();
+  const take=()=>{assert.ok(!dealt.has(card.char),`${card.char} repeated within a cycle`);dealt.add(card.char);card.onAnswer(true);};
+  // Finish whatever cycle is under way, then start counting from a fresh one.
+  for(let i=0;i<pool.length;i++) card.onAnswer(true);
+  W.TestView.renderTestView(dataset,()=>{});
+  for(let i=0;i<5;i++) take();
+  const unseen=pool.filter(c=>!dealt.has(c)&&c!==card.char);
+  S.setExcludedFromTests(unseen[0],true); W.TestView.refreshTestIfEmpty();
+  for(let i=0;i<pool.length-6;i++) take();
+  assert.equal(dealt.size,pool.length-1);
+});
+check('A new practice cycle does not open with what just ended the last one', () => {
+  S.replaceProgressBundle({version:2,chars:{}});
+  for (const char of pool) S.setStudying(char,true,{isKanji:true});
+  W.TestView.renderTestView(dataset,()=>{});
+  const seen=[];
+  for(let i=0;i<pool.length*200;i++) {seen.push(card.char);card.onAnswer(true);}
+  for(let i=0;i<seen.length;i++) assert.ok(!seen.slice(Math.max(0,i-5),i).includes(seen[i]));
+});
+load('js/srsView.js');
+check('SRS keeps the two tracks of a kanji apart and sends failures back', () => {
+  for(const size of [1,2,3,6,20]) {
+    const cards=Array.from({length:size},(_,i)=>[{char:`k${i}`,track:'meaning'},{char:`k${i}`,track:'writing'}]).flat();
+    for(let run=0;run<500;run++) {
+      const queue=W.SrsView.buildQueue(cards);
+      assert.equal(new Set(queue).size,cards.length);
+      // Small queues can't reach the full gap; they must still never touch.
+      const gap=size>=10?5:size>1?2:1;
+      queue.forEach((c,i)=>assert.ok(!queue.slice(Math.max(0,i-gap+1),i).some(p=>p.char===c.char)));
+    }
+  }
+  const [a,b,c,d,a2]=['a','b','c','d','a'].map(char=>({char}));
+  assert.deepEqual([...W.SrsView.requeue([b,c,d,a2],a)],[b,c,a2,d,a]);
+  assert.deepEqual([...W.SrsView.requeue([b,a2],a)],[b,a2,a]);
+});
 check('Progress uses bundled denominators and actual SRS levels for excluded kanji', () => {
   S.replaceProgressBundle({version:2,chars:{'一':{studying:true,excludedFromTests:true,srs:{meaning:{level:0,nextSrsReviewDate:today},writing:{level:0,nextSrsReviewDate:today}}}}});
   load('js/progressView.js'); W.ProgressView.init(dataset);
   const html=elements.get('progress-view').innerHTML;
   assert.match(html,/1 \/ 2200 studying/);assert.match(html,/1 \/ 79 studying/);assert.match(html,/Mature: 0 both tracks/);
 });
+// Headings sit on the page, unstudied tiles are white, and the title and idle tabs sit on the header.
+const assertReadable = (values, label) => {
+  for(const [ink,paper] of [['--muted','--bg'],['--muted','--header-bg'],['--muted','#ffffff'],['--accent','--bg'],['--accent','--accent-soft'],['#262433','--header-bg'],
+    ...[1,2,3].map(band=>[`--band-${band}-ink`,`--band-${band}-bg`])])
+    assert.ok(W.Theme.contrast(values[ink]??ink,values[paper]??paper)>=4.5,`${label}: ${ink} on ${paper}`);
+};
 check('Theme presets produce readable text and reset to a custom single color', () => {
-  const values={}; document.documentElement={dataset:{},style:{setProperty:(key,value)=>values[key]=value,removeProperty:key=>delete values[key]}};
+  const values={}; document.documentElement={dataset:{},style:{values,setProperty:(key,value)=>values[key]=value,removeProperty:key=>delete values[key]}};
   load('js/theme.js');
-  for(const preset of ['halloween','christmas']) {
+  assert.deepEqual(Object.keys(W.Theme.PRESETS).sort(),['autumn','christmas','halloween','spring','summer','winter']);
+  for(const preset of Object.keys(W.Theme?.PRESETS ?? {})) {
     S.setThemePreset(preset); assert.equal(document.documentElement.dataset.theme,preset);
-    for(const band of [1,2,3]) assert.ok(W.Theme.contrast(values[`--band-${band}-ink`],values[`--band-${band}-bg`])>=4.5);
+    assert.equal(S.getThemePreset(),preset);
+    for(const band of [1,2,3]) assert.ok(W.Theme.contrast(values[`--band-${band}-ink`],values[`--band-${band}-bg`])>=4.5,`${preset} band ${band}`);
+    assertReadable(values,preset);
   }
   S.setThemeColor('#2f78cf'); assert.equal(document.documentElement.dataset.theme,'single');assert.equal(Object.keys(values).length,0);
+});
+check('Dual color stays readable for any pair and round-trips through exports', () => {
+  const extremes=['#000000','#ffffff','#ffff00','#ff0000','#00ff00','#0000ff','#777777'];
+  for(const page of extremes) for(const tiles of extremes) assertReadable(W.Theme.duo(page,tiles),`${page} + ${tiles}`);
+  S.setDualColor('page','#123456'); S.setDualColor('tiles','#ABCDEF');
+  assert.equal(S.getThemePreset(),'dual');
+  assert.equal(document.documentElement.style.values['--pastel-blue-line'],'#123456');
+  const bundle=JSON.parse(JSON.stringify(S.getProgressBundle()));
+  S.setDualColor('page','#000000'); S.replaceProgressBundle(bundle);
+  assert.deepEqual({...S.getDualColors()},{page:'#123456',tiles:'#abcdef'});
+  S.replaceProgressBundle({version:2,chars:{},uiSettings:{dualColors:{page:'red'}}});
+  assert.deepEqual({...S.getDualColors()},{page:'#bd5560',tiles:'#2f78cf'});
 });
 check('Configurations renders the new controls and omits obsolete options', () => {
   load('js/configView.js'); W.ConfigView.renderConfigView();
   const html=elements.get('config-view').innerHTML;
-  assert.match(html,/daily-goal/);assert.match(html,/theme-preset/);
+  assert.match(html,/daily-goal/);assert.match(html,/dual-page/);assert.match(html,/dual-tiles/);assert.match(html,/theme-preset/);
   assert.doesNotMatch(html,/weight-input|convert-input|Convert old progress/);
 });
 check('Full script-order startup, Progress navigation and goal completion work together', () => {

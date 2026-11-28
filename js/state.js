@@ -14,6 +14,11 @@ window.State = (() => {
   const VERSION = 2;
   const DEFAULT_THEME_COLOR = '#2f78cf';
   const cleanThemeColor = (color) => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : DEFAULT_THEME_COLOR;
+  const DEFAULT_DUAL_COLORS = { page: '#bd5560', tiles: '#2f78cf' };
+  const cleanDualColors = (value) => Object.fromEntries(Object.entries(DEFAULT_DUAL_COLORS).map(([part, fallback]) => {
+    const color = value?.[part];
+    return [part, typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : fallback];
+  }));
   const TRACKS = ['meaning', 'writing'];
   const DESCRIPTION_MAX_WORDS = 30;
   const KEYWORD_MAX_LENGTH = 40;
@@ -28,7 +33,7 @@ window.State = (() => {
 
   // Legacy rank (1/2/3) -> SRS level the migrated tracks start at.
   const LEGACY_LEVELS = { 1: 0, 2: 2, 3: 4 };
-  const cleanPreset = (value) => ['single', 'halloween', 'christmas'].includes(value) ? value : 'single';
+  const cleanPreset = (value) => ['single', 'dual', 'spring', 'summer', 'autumn', 'winter', 'halloween', 'christmas'].includes(value) ? value : 'single';
   const cleanGoal = (value) => Number.isInteger(value) && value >= 0 && value <= 999 ? value : 5;
   const cleanActivity = (value) => Object.fromEntries(Object.entries(isPlainObject(value) ? value : {})
     .filter(([date]) => isDateString(date)).map(([date, chars]) => [date, [...new Set((Array.isArray(chars) ? chars : [])
@@ -37,7 +42,7 @@ window.State = (() => {
   const emptyBundle = () => ({
     version: VERSION,
     chars: {},
-    uiSettings: { leftHanded: false, themeColor: DEFAULT_THEME_COLOR, themePreset: 'single', dailyGoal: 5 },
+    uiSettings: { leftHanded: false, themeColor: DEFAULT_THEME_COLOR, themePreset: 'single', dualColors: { ...DEFAULT_DUAL_COLORS }, dailyGoal: 5 },
     dailyActivity: {},
     srsSettings: { steps: [...DEFAULT_STEPS] },
   });
@@ -98,7 +103,7 @@ window.State = (() => {
     return {
       version: VERSION,
       chars,
-      uiSettings: { leftHanded: parsed.uiSettings?.leftHanded === true, themeColor: cleanThemeColor(parsed.uiSettings?.themeColor), themePreset: cleanPreset(parsed.uiSettings?.themePreset), dailyGoal: cleanGoal(parsed.uiSettings?.dailyGoal) },
+      uiSettings: { leftHanded: parsed.uiSettings?.leftHanded === true, themeColor: cleanThemeColor(parsed.uiSettings?.themeColor), themePreset: cleanPreset(parsed.uiSettings?.themePreset), dualColors: cleanDualColors(parsed.uiSettings?.dualColors), dailyGoal: cleanGoal(parsed.uiSettings?.dailyGoal) },
       dailyActivity: cleanActivity(parsed.dailyActivity),
       srsSettings: { steps: cleanSteps(parsed.srsSettings?.steps) },
     };
@@ -292,6 +297,14 @@ window.State = (() => {
     notify();
   };
 
+  const getDualColors = () => ({ ...uiSettings.dualColors });
+  // `part` is 'page' or 'tiles'. Picking a color also selects the dual theme.
+  const setDualColor = (part, color) => {
+    uiSettings = { ...uiSettings, dualColors: cleanDualColors({ ...uiSettings.dualColors, [part]: color }), themePreset: 'dual' };
+    persistLocal();
+    notify();
+  };
+
   const getThemeColor = () => uiSettings.themeColor;
 
   const setThemeColor = (color) => {
@@ -371,6 +384,8 @@ window.State = (() => {
     setThemePreset,
     getThemeColor,
     setThemeColor,
+    getDualColors,
+    setDualColor,
     isLeftHanded,
     setLeftHanded,
     getProgressBundle,

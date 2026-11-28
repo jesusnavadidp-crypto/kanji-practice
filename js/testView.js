@@ -5,7 +5,7 @@
 window.TestView = (() => {
   const { isExcludedFromTests, isStudying } = window.State;
   const { icons } = window.Ui;
-  const { render: renderFlashcard, dedupeAdjacent, shuffle, setBottomTabsHidden } = window.Flashcard;
+  const { render: renderFlashcard, shuffle, setBottomTabsHidden } = window.Flashcard;
 
   const container = document.getElementById('test-view');
   let dataset = null;
@@ -21,12 +21,24 @@ window.TestView = (() => {
   // Practice reads eligibility only and never grades or reads SRS maturity.
   let bag = [];
   let bagIndex = 0;
-  let lastDealt = null;
+  // The last few characters dealt, oldest first, so a new cycle doesn't open
+  // with what the previous one just ended on.
+  const RECENT_GAP = 5;
+  let recent = [];
   const eligibleChars = () => dataset.kanji
     .filter((k) => dataset.isTestEligible(k.char) && isStudying(k.char) && !isExcludedFromTests(k.char))
     .map((k) => k.char);
-  let poolSignature = '';
-  const buildBag = () => dedupeAdjacent(shuffle(eligibleChars()), lastDealt);
+  // The eligible characters the current cycle already accounts for.
+  let pool = new Set();
+  const buildBag = () => {
+    const shuffled = shuffle(eligibleChars());
+    // Capped at half the pool so there are always enough other characters.
+    const gap = Math.min(RECENT_GAP, Math.floor(shuffled.length / 2));
+    if (gap === 0) return shuffled;
+    const justSeen = new Set(recent.slice(-gap));
+    const head = shuffled.filter((char) => !justSeen.has(char)).slice(0, gap);
+    return [...head, ...shuffled.filter((char) => !head.includes(char))];
+  };
 
   const dealNext = () => {
     if (bagIndex >= bag.length) {
@@ -38,14 +50,15 @@ window.TestView = (() => {
       bag.splice(bagIndex, 1);
       return dealNext();
     }
-    lastDealt = bag[bagIndex++];
-    return lastDealt;
+    const char = bag[bagIndex++];
+    recent = [...recent, char].slice(-RECENT_GAP);
+    return char;
   };
 
   const startSession = () => {
     bag = [];
     bagIndex = 0;
-    poolSignature = eligibleChars().join('');
+    pool = new Set(eligibleChars());
     correctCount = 0;
     incorrectCount = 0;
     finished = false;
@@ -141,13 +154,20 @@ window.TestView = (() => {
     startSession();
   };
 
-  // Drop excluded cards from the retained bag and current card. An empty
-  // session picks up kanji that have just been included or enabled elsewhere.
+  // An eligibility change keeps the cycle going: dropped characters leave the
+  // rest of the bag and new ones join it at random places, so what was already
+  // seen doesn't come round early. An empty session picks up kanji that have
+  // just been included or enabled elsewhere.
   const refreshTestIfEmpty = () => {
-    const signature = eligibleChars().join('');
-    if (signature !== poolSignature) {
-      poolSignature = signature;
-      bag = shuffle(eligibleChars().filter((char) => char !== currentChar));
+    const eligible = eligibleChars();
+    const added = eligible.filter((char) => !pool.has(char));
+    if (added.length || eligible.length !== pool.size) {
+      pool = new Set(eligible);
+      const remaining = bag.slice(bagIndex).filter((char) => pool.has(char) && !added.includes(char));
+      for (const char of added) {
+        if (char !== currentChar) remaining.splice(Math.floor(Math.random() * (remaining.length + 1)), 0, char);
+      }
+      bag = remaining;
       bagIndex = 0;
     }
     if (!finished && currentChar && (isExcludedFromTests(currentChar) || !isStudying(currentChar))) {

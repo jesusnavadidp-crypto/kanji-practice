@@ -11,8 +11,8 @@ A minimal, static, offline-first app for drilling Japanese radicals and kanji:
   on'yomi/kun'yomi readings or English meaning.
 - Click any character to open its detail sheet: the **Studying** switch (top-left
   of the sheet, no label), the character (with its `RTK #N` when it has one), an animated stroke-order diagram (tap it to replay) in its own
-  card, a merged readings card (concept/kun'yomi/on'yomi, when known), sub-components (if any, drill in recursively — a horizontal scroll
-  row on desktop and a wrapping grid on phones), and a Jisho link. For a kanji it also shows the two
+  card, a merged readings card (concept/kun'yomi/on'yomi, when known), sub-components (if any, drill in recursively — a grid that wraps onto
+  as many rows as needed), and a Jisho link. For a kanji it also shows the two
   SRS track lines, a per-kanji description (one line, up to 30 words, live
   counter) and, right under it, an optional RTK keyword and an RTK number override
   (empty = the KANJIDIC2 number shown as its placeholder). From the Kanji tab, move to the next/previous kanji without closing
@@ -27,8 +27,10 @@ A minimal, static, offline-first app for drilling Japanese radicals and kanji:
   Meaning (kanji → meaning) and Writing (keyword or meaning → kanji). Steps default to
   1·3·7·14·30·60 days (configurable): ✓ moves up one step, ✗ goes back to 0 and the
   card is re-queued. A card is
-  due by calendar day, not by hour. The session ends with a "done for today" report.
-- **Practice Test** (in the ☰ menu) — uniform shuffled cycles through your studying kanji. Every eligible kanji appears once before the next cycle; adjacent repeats across cycles are avoided when possible. It never changes SRS.
+  due by calendar day, not by hour. A kanji's two cards are shuffled at least 5
+  places apart (as far as a short queue allows), so one doesn't give away the
+  other. The session ends with a "done for today" report.
+- **Practice Test** (in the ☰ menu) — uniform shuffled cycles through your studying kanji. Every eligible kanji appears once before the next cycle, and a new cycle doesn't open with the last few kanji of the previous one (up to 5, or half the pool if smaller). It never changes SRS.
 - **RTK keyword and number** — per kanji, both optional. The number you enter
   replaces the KANJIDIC2 one everywhere (detail subtitle, card corner, and the
   Radicals/Kanji ordering). On the Writing front the keyword, when set, is the
@@ -70,7 +72,7 @@ consistent as the app grows:
   bar, full-screen detail sheet, stacked card back, fixed answer bar — switches
   at `max-width: 700px`. Don't introduce a second breakpoint without a real
   reason; it makes the responsive behavior harder to reason about.
-- **State color is one single-hue blue scale, defined once.** The
+- **State color is one single-hue scale (blue by default), defined once.** The
   `--band-{0..3}-bg/-border/-ink` triples in `styles.css`'s `:root` are the only
   source of "state" color: neutral = not studying, bands 1–3 run light → deep
   with SRS maturity (bands are relative to the ladder length, so the colors keep
@@ -108,6 +110,16 @@ consistent as the app grows:
   is a centered card above 700px and a full-height sheet below it (back/
   position/close in a slim top bar). Any new modal-like view should follow
   the same pattern rather than shrinking a desktop modal down to fit.
+- **Seasons and Dual color are two-tone, from one recipe.** `duo(page, tiles)`
+  in `js/theme.js` turns two colors into every theme variable: the page color
+  washes the background, header, accent and pattern, and the tile color makes
+  the tile scale (single-hue, light to deep; unstudied tiles stay white). Fills
+  are kept soft and text is darkened until readable. A season is just a pair in
+  `SEASONS`, so adjust its two colors there; a new one also needs a pattern rule
+  in `styles.css` and its name in the `State` allow-list and Configurations menu.
+- **Swipes may start on buttons.** The Radicals/Kanji grids are almost all chip
+  buttons, so `Ui.onHorizontalSwipe` only ignores text and form fields. Don't
+  add horizontally scrolling strips inside a swipeable area; wrap into rows.
 - **The background pattern is decoration, not a canvas.** The seigaiha (wave)
   pattern behind all content (`body::before` in `styles.css`) is intentionally
   low-opacity (`0.06`) and monochrome-tinted — it should never be raised high
@@ -245,7 +257,21 @@ button remains full-width before reveal. This shared preference is stored as
 exports. Existing files default to the standard order.
 
 
-Configurations → Appearance offers **Single color**, **Halloween**, and **Christmas** presets. Seasonal presets tint the UI and use quiet decorative patterns; choosing a custom color returns to Single color. The **Theme color** picker has a live
+Configurations → Appearance offers **Single color**, **Dual color** (pick one color for the background and header
+and another for the kanji tiles; saved as `uiSettings.dualColors` and included in
+exports; no background pattern change, it keeps the waves) and six two-tone
+seasonal presets, all in soft shades:
+
+| Preset | Page and header | Studied tiles | Pattern |
+|---|---|---|---|
+| Spring | leaf green | sakura pink | blossoms |
+| Summer | sea blue | sunshine yellow | suns |
+| Autumn | rust and parchment | golden olive | leaves |
+| Winter | slate and navy | ice blue | snowflakes |
+| Halloween | purple | pumpkin orange | pumpkins |
+| Christmas | cranberry | pine green | trees |
+
+ Seasonal presets use their own two-tone colors and quiet decorative patterns; choosing Single color brings back your custom color. The **Theme color** picker (shown only for Single color) has a live
 three-band preview and **Reset to blue**. The chosen color tints the page,
 borders, hover states, links, switches, SRS scale and decorative waves.
 Text and accent colors are darkened as needed for readable contrast; answer
@@ -285,8 +311,9 @@ these new fields when re-exporting; keep devices updated to preserve daily histo
 Obsolete practice weights are ignored on import and omitted from new exports.
 
 Practice uses uniform shuffled cycles rather than SRS weights. This provides even
-coverage; use SRS Review for scheduled reinforcement. Changing eligibility updates
-the pool, and Start New Test starts a fresh shuffled cycle. A one-kanji pool necessarily
+coverage; use SRS Review for scheduled reinforcement. Changing eligibility mid-cycle
+keeps the cycle: removed kanji drop out of it and added ones join at random places.
+Start New Test starts a fresh shuffled cycle. A one-kanji pool necessarily
 repeats. The user-facing legacy conversion control has been removed; automatic
 legacy import support remains.
 

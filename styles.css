@@ -659,16 +659,6 @@ main {
   border-width: 2px;
 }
 
-.chip-row-scroll {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.chip-row-scroll .chip {
-  flex-shrink: 0;
-}
-
 .kanji-toolbar {
   display: flex;
   align-items: center;
@@ -1651,12 +1641,7 @@ main {
   padding-top: 0;
 }
 
-/* Component browsing must not require a navigation gesture on phones. */
 @media (max-width: 700px) {
-  .chip-row-scroll {
-    flex-wrap: wrap;
-    overflow-x: visible;
-  }
   .app-title { min-width: 0; }
   .header-actions { gap: 6px; }
 }
@@ -1673,11 +1658,43 @@ main {
   .goal-celebration { animation: goal-arrive 600ms ease-out; }
   @keyframes goal-arrive { from { opacity: 0; transform: translate(-50%, -16px) scale(.85); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 }
+:root[data-theme="spring"] body::before {
+  opacity: .06;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='black' stroke-width='1.5'%3E%3Cg transform='translate(32 32)'%3E%3Cpath id='p' d='M0-4C-10-10-9-22-3-22L0-18 3-22C9-22 10-10 0-4Z'/%3E%3Cuse href='%23p' transform='rotate(72)'/%3E%3Cuse href='%23p' transform='rotate(144)'/%3E%3Cuse href='%23p' transform='rotate(216)'/%3E%3Cuse href='%23p' transform='rotate(288)'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+:root[data-theme="summer"] body::before {
+  opacity: .06;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='black' stroke-width='1.5'%3E%3Ccircle cx='32' cy='32' r='11'/%3E%3Cpath d='M32 9v7M32 48v7M9 32h7M48 32h7M16 16l5 5M43 43l5 5M16 48l5-5M43 21l5-5'/%3E%3C/g%3E%3C/svg%3E");
+}
+:root[data-theme="autumn"] body::before {
+  opacity: .06;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='M14 50C12 26 28 12 52 12 52 36 38 52 14 50ZM8 56l32-32M24 40V28M24 40h12M32 32v-9M32 32h9'/%3E%3C/g%3E%3C/svg%3E");
+}
+:root[data-theme="winter"] body::before {
+  opacity: .06;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='M32 10v44M13 21l38 22M13 43l38-22M26 13l6 6 6-6M26 51l6-6 6 6M13 29l8-2-2-8M45 45l-2-8 8-2M13 35l8 2-2 8M45 19l-2 8 8 2'/%3E%3C/g%3E%3C/svg%3E");
+}
 :root[data-theme="halloween"] body::before {
-  opacity: .04;
+  opacity: .06;
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='black' stroke-width='1.5'%3E%3Cellipse cx='32' cy='36' rx='19' ry='16'/%3E%3Cellipse cx='32' cy='36' rx='9' ry='16'/%3E%3Cpath d='M32 20q-3-10 7-12'/%3E%3C/g%3E%3C/svg%3E");
 }
 :root[data-theme="christmas"] body::before {
-  opacity: .04;
+  opacity: .06;
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='M32 8 19 27h7L15 43h14v11h6V43h14L38 27h7Z'/%3E%3C/g%3E%3C/svg%3E");
 }
+
+/* Two-color themes tint the header too. Badges and the menu button keep a
+   surface so they stay distinct on it. */
+:root[data-theme]:not([data-theme="single"]) .app-header {
+  background: var(--header-bg);
+  border-bottom-color: var(--border);
+}
+:root[data-theme]:not([data-theme="single"]) .app-header :is(.counter-badge:not(.goal-complete), #settings-menu-btn) {
+  background: var(--surface);
+}
+.dual-setting {
+  display: grid;
+  gap: 12px;
+}
+.theme-setting.hidden,
+.dual-setting.hidden { display: none; }
