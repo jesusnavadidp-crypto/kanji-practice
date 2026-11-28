@@ -110,11 +110,13 @@ consistent as the app grows:
   is a centered card above 700px and a full-height sheet below it (back/
   position/close in a slim top bar). Any new modal-like view should follow
   the same pattern rather than shrinking a desktop modal down to fit.
-- **Seasons are two-tone.** A seasonal preset (`PRESETS` in `js/theme.js`)
-  gives the page (background, solid header, accent, pattern) one color family and
-  the tiles a contrasting one. The tile scale stays single-hue, light to deep,
-  and unstudied tiles stay white: Christmas is a cranberry page with pine tiles,
-  Halloween a purple page with pumpkin tiles.
+- **Seasons and Dual color are two-tone, from one recipe.** `duo(page, tiles)`
+  in `js/theme.js` turns two colors into every theme variable: the page color
+  washes the background, header, accent and pattern, and the tile color makes
+  the tile scale (single-hue, light to deep; unstudied tiles stay white). Fills
+  are kept soft and text is darkened until readable. A season is just a pair in
+  `SEASONS`, so adjust its two colors there; a new one also needs a pattern rule
+  in `styles.css` and its name in the `State` allow-list and Configurations menu.
 - **Swipes may start on buttons.** The Radicals/Kanji grids are almost all chip
   buttons, so `Ui.onHorizontalSwipe` only ignores text and form fields. Don't
   add horizontally scrolling strips inside a swipeable area; wrap into rows.
@@ -255,7 +257,21 @@ button remains full-width before reveal. This shared preference is stored as
 exports. Existing files default to the standard order.
 
 
-Configurations → Appearance offers **Single color**, **Halloween**, and **Christmas** presets. Seasonal presets use their own two-tone colors and quiet decorative patterns; choosing Single color brings back your custom color. The **Theme color** picker (shown only for Single color) has a live
+Configurations → Appearance offers **Single color**, **Dual color** (pick one color for the background and header
+and another for the kanji tiles; saved as `uiSettings.dualColors` and included in
+exports; no background pattern change, it keeps the waves) and six two-tone
+seasonal presets, all in soft shades:
+
+| Preset | Page and header | Studied tiles | Pattern |
+|---|---|---|---|
+| Spring | leaf green | sakura pink | blossoms |
+| Summer | sea blue | sunshine yellow | suns |
+| Autumn | rust and parchment | golden olive | leaves |
+| Winter | slate and navy | ice blue | snowflakes |
+| Halloween | purple | pumpkin orange | pumpkins |
+| Christmas | cranberry | pine green | trees |
+
+ Seasonal presets use their own two-tone colors and quiet decorative patterns; choosing Single color brings back your custom color. The **Theme color** picker (shown only for Single color) has a live
 three-band preview and **Reset to blue**. The chosen color tints the page,
 borders, hover states, links, switches, SRS scale and decorative waves.
 Text and accent colors are darkened as needed for readable contrast; answer

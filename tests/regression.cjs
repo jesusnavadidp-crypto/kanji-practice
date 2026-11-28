@@ -133,19 +133,40 @@ check('Progress uses bundled denominators and actual SRS levels for excluded kan
   const html=elements.get('progress-view').innerHTML;
   assert.match(html,/1 \/ 2200 studying/);assert.match(html,/1 \/ 79 studying/);assert.match(html,/Mature: 0 both tracks/);
 });
+// Headings sit on the page, unstudied tiles are white, and the title and idle tabs sit on the header.
+const assertReadable = (values, label) => {
+  for(const [ink,paper] of [['--muted','--bg'],['--muted','--header-bg'],['--muted','#ffffff'],['--accent','--bg'],['--accent','--accent-soft'],['#262433','--header-bg'],
+    ...[1,2,3].map(band=>[`--band-${band}-ink`,`--band-${band}-bg`])])
+    assert.ok(W.Theme.contrast(values[ink]??ink,values[paper]??paper)>=4.5,`${label}: ${ink} on ${paper}`);
+};
 check('Theme presets produce readable text and reset to a custom single color', () => {
-  const values={}; document.documentElement={dataset:{},style:{setProperty:(key,value)=>values[key]=value,removeProperty:key=>delete values[key]}};
+  const values={}; document.documentElement={dataset:{},style:{values,setProperty:(key,value)=>values[key]=value,removeProperty:key=>delete values[key]}};
   load('js/theme.js');
-  for(const preset of ['halloween','christmas']) {
+  assert.deepEqual(Object.keys(W.Theme.PRESETS).sort(),['autumn','christmas','halloween','spring','summer','winter']);
+  for(const preset of Object.keys(W.Theme?.PRESETS ?? {})) {
     S.setThemePreset(preset); assert.equal(document.documentElement.dataset.theme,preset);
-    for(const band of [1,2,3]) assert.ok(W.Theme.contrast(values[`--band-${band}-ink`],values[`--band-${band}-bg`])>=4.5);
+    assert.equal(S.getThemePreset(),preset);
+    for(const band of [1,2,3]) assert.ok(W.Theme.contrast(values[`--band-${band}-ink`],values[`--band-${band}-bg`])>=4.5,`${preset} band ${band}`);
+    assertReadable(values,preset);
   }
   S.setThemeColor('#2f78cf'); assert.equal(document.documentElement.dataset.theme,'single');assert.equal(Object.keys(values).length,0);
+});
+check('Dual color stays readable for any pair and round-trips through exports', () => {
+  const extremes=['#000000','#ffffff','#ffff00','#ff0000','#00ff00','#0000ff','#777777'];
+  for(const page of extremes) for(const tiles of extremes) assertReadable(W.Theme.duo(page,tiles),`${page} + ${tiles}`);
+  S.setDualColor('page','#123456'); S.setDualColor('tiles','#ABCDEF');
+  assert.equal(S.getThemePreset(),'dual');
+  assert.equal(document.documentElement.style.values['--pastel-blue-line'],'#123456');
+  const bundle=JSON.parse(JSON.stringify(S.getProgressBundle()));
+  S.setDualColor('page','#000000'); S.replaceProgressBundle(bundle);
+  assert.deepEqual({...S.getDualColors()},{page:'#123456',tiles:'#abcdef'});
+  S.replaceProgressBundle({version:2,chars:{},uiSettings:{dualColors:{page:'red'}}});
+  assert.deepEqual({...S.getDualColors()},{page:'#bd5560',tiles:'#2f78cf'});
 });
 check('Configurations renders the new controls and omits obsolete options', () => {
   load('js/configView.js'); W.ConfigView.renderConfigView();
   const html=elements.get('config-view').innerHTML;
-  assert.match(html,/daily-goal/);assert.match(html,/theme-preset/);
+  assert.match(html,/daily-goal/);assert.match(html,/dual-page/);assert.match(html,/dual-tiles/);assert.match(html,/theme-preset/);
   assert.doesNotMatch(html,/weight-input|convert-input|Convert old progress/);
 });
 check('Full script-order startup, Progress navigation and goal completion work together', () => {

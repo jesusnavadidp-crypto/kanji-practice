@@ -8,6 +8,8 @@ window.ConfigView = (() => {
     getDailyGoal,
     setDailyGoal,
     setThemeColor,
+    getDualColors,
+    setDualColor,
     isLeftHanded,
     setLeftHanded,
     getSrsSteps,
@@ -110,12 +112,16 @@ window.ConfigView = (() => {
       <div class="config-form">
         <h3>Appearance</h3>
         <label class="form-field"><span>Theme</span><select id="theme-preset">
-          ${[['single', 'Single color'], ['halloween', 'Halloween'], ['christmas', 'Christmas']].map(([id, label]) => `<option value="${id}" ${getThemePreset() === id ? 'selected' : ''}>${label}</option>`).join('')}
+          ${[['single', 'Single color'], ['dual', 'Dual color'], ['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter'], ['halloween', 'Halloween'], ['christmas', 'Christmas']].map(([id, label]) => `<option value="${id}" ${getThemePreset() === id ? 'selected' : ''}>${label}</option>`).join('')}
         </select></label>
-        <div class="theme-setting${getThemePreset() === 'single' ? '' : ' hidden'}">
+        <div class="theme-setting${getThemePreset() === 'single' ? '' : ' hidden'}" id="single-setting">
           <label for="theme-color">Theme color</label>
           <input type="color" id="theme-color" value="${getThemeColor()}" />
           <button type="button" class="theme-reset" id="theme-reset" ${getThemeColor() === DEFAULT_THEME_COLOR && getThemePreset() === 'single' ? 'disabled' : ''}>Reset to blue</button>
+        </div>
+        <div class="dual-setting${getThemePreset() === 'dual' ? '' : ' hidden'}">
+          ${[['page', 'Background & header'], ['tiles', 'Kanji tiles']].map(([part, label]) => `<label class="theme-setting"><span>${label}</span><input type="color" id="dual-${part}" value="${getDualColors()[part]}" /></label>`).join('')}
+          <p class="stat-line">Colors are softened to keep text readable.</p>
         </div>
         <div class="theme-preview" aria-label="Theme preview: new, mid and mature">
           <span class="chip band-1" aria-hidden="true">一</span><span class="chip band-2" aria-hidden="true">二</span><span class="chip band-3" aria-hidden="true">三</span>
@@ -148,6 +154,9 @@ window.ConfigView = (() => {
       event.target.value = getDailyGoal();
     });
     container.querySelector('#theme-color').addEventListener('input', (event) => setThemeColor(event.target.value));
+    for (const part of ['page', 'tiles']) {
+      container.querySelector(`#dual-${part}`).addEventListener('input', (event) => setDualColor(part, event.target.value));
+    }
     container.querySelector('#theme-reset').addEventListener('click', () => setThemeColor(DEFAULT_THEME_COLOR));
     container.querySelector('#left-handed-mode').addEventListener('change', (event) => {
       setLeftHanded(event.target.checked);
@@ -168,8 +177,13 @@ window.ConfigView = (() => {
   onChange(() => {
     const preset = container.querySelector('#theme-preset');
     if (preset) preset.value = getThemePreset();
-    // The picker only drives the single-color theme; a season has its own colors.
-    container.querySelector('.theme-setting')?.classList.toggle('hidden', getThemePreset() !== 'single');
+    // Each custom theme shows only its own pickers; seasons have fixed colors.
+    container.querySelector('#single-setting')?.classList.toggle('hidden', getThemePreset() !== 'single');
+    container.querySelector('.dual-setting')?.classList.toggle('hidden', getThemePreset() !== 'dual');
+    for (const [part, color] of Object.entries(getDualColors())) {
+      const input = container.querySelector(`#dual-${part}`);
+      if (input && input.value !== color) input.value = color;
+    }
     const goal = container.querySelector('#daily-goal');
     if (goal && document.activeElement !== goal) goal.value = getDailyGoal();
     const picker = container.querySelector('#theme-color');

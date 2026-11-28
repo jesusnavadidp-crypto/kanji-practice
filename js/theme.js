@@ -1,7 +1,7 @@
-// One saved accent or seasonal preset, shared across all views. Answer
-// green/red remain semantic.
+// One saved accent, color pair or seasonal preset, shared across all views.
+// Answer green/red remain semantic.
 window.Theme = (() => {
-  const { getThemeColor, getThemePreset, DEFAULT_THEME_COLOR, onChange } = window.State;
+  const { getThemeColor, getThemePreset, getDualColors, DEFAULT_THEME_COLOR, onChange } = window.State;
   const rgb = (hex) => hex.match(/[0-9a-f]{2}/gi).map((part) => parseInt(part, 16));
   const hex = (values) => '#' + values.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
   const mix = (color, target, amount) => hex(rgb(color).map((v, i) => v + (rgb(target)[i] - v) * amount));
@@ -33,37 +33,43 @@ window.Theme = (() => {
     });
     return values;
   };
-  // Seasonal presets are two-tone, so they can't be derived from one color:
-  // one family dresses the page (background, header, accent, pattern) and a
-  // contrasting one is the tile scale, still a single hue from light to deep.
-  // `bands` rows are [bg, border, ink] for bands 1-3.
-  const seasonal = ({ page, bands }) => {
-    const values = { ...page };
-    bands.forEach(([bg, border, ink], i) => {
-      values[`--band-${i + 1}-bg`] = bg;
-      values[`--band-${i + 1}-border`] = border;
-      values[`--band-${i + 1}-ink`] = ink;
+  // A two-color theme: `page` washes the background, header, accent and pattern,
+  // and `tiles` makes the tile scale, a single hue from light to deep. Fills are
+  // mixed far toward white to stay soft, and text is darkened until readable, so
+  // any pair of colors works.
+  const duo = (page, tiles) => {
+    const tint = (color, amount) => mix(color, '#ffffff', amount);
+    const bg = tint(page, 0.88);
+    const header = tint(page, 0.76);
+    const values = {
+      '--bg': bg,
+      '--header-bg': header,
+      '--border': tint(page, 0.70),
+      '--hover': tint(page, 0.93),
+      // The header is the darkest paper muted text sits on.
+      '--muted': readable(mix(page, '#6b6b6b', 0.6), header),
+      '--accent': readable(page, bg),
+      '--accent-soft': tint(page, 0.91),
+      '--pastel-blue-line': page,
+    };
+    [0.86, 0.70, 0.52].forEach((amount, i) => {
+      const fill = tint(tiles, amount);
+      values[`--band-${i + 1}-bg`] = fill;
+      values[`--band-${i + 1}-border`] = readable(tint(tiles, [0.45, 0.22, 0][i]), fill, [1.4, 1.8, 2.4][i]);
+      values[`--band-${i + 1}-ink`] = readable(mix(tiles, '#000000', 0.35), fill, 5.5);
     });
     return values;
   };
-  const PRESETS = {
-    // Cranberry page, pine-green tiles.
-    christmas: seasonal({
-      page: {
-        '--bg': '#f0d5d6', '--border': '#d9aeb1', '--hover': '#f8e8e9', '--muted': '#6d474c',
-        '--accent': '#98192e', '--accent-soft': '#fbe9eb', '--header-bg': '#8c1c2b', '--pastel-blue-line': '#8c1c2b',
-      },
-      bands: [['#e4f2e7', '#6aa57e', '#1c5936'], ['#c2e2cb', '#3c8057', '#124528'], ['#9bceac', '#1d5c39', '#0b2f1b']],
-    }),
-    // Twilight-purple page, pumpkin tiles.
-    halloween: seasonal({
-      page: {
-        '--bg': '#ddd2ec', '--border': '#bcaad6', '--hover': '#eee8f6', '--muted': '#514166',
-        '--accent': '#5f2787', '--accent-soft': '#f0e8f8', '--header-bg': '#351b4d', '--pastel-blue-line': '#351b4d',
-      },
-      bands: [['#fff0dc', '#d2822f', '#793c00'], ['#ffd9a6', '#a95a0c', '#5f2e00'], ['#ffb760', '#874200', '#391b00']],
-    }),
+  // [page, tiles]
+  const SEASONS = {
+    spring: ['#7fae62', '#e284b0'],
+    summer: ['#4ba7c4', '#f0c53a'],
+    autumn: ['#bd7a48', '#a8a23c'],
+    winter: ['#6c83b0', '#5fbacb'],
+    halloween: ['#8a68ac', '#ee9334'],
+    christmas: ['#bd5560', '#4f9c6c'],
   };
+  const PRESETS = Object.fromEntries(Object.entries(SEASONS).map(([name, pair]) => [name, duo(...pair)]));
   // Every variable any theme may set, so switching never leaves one behind.
   const THEMED_KEYS = [...new Set([DEFAULT_THEME_COLOR, ...Object.values(PRESETS)]
     .flatMap((theme) => Object.keys(typeof theme === 'string' ? palette(theme) : theme)))];
@@ -72,7 +78,10 @@ window.Theme = (() => {
     document.documentElement.dataset.theme = preset;
     const color = getThemeColor();
     // The default blue comes straight from styles.css, so it sets nothing.
-    const values = PRESETS[preset] || (color === DEFAULT_THEME_COLOR ? {} : palette(color));
+    const dual = getDualColors();
+    const values = preset === 'dual'
+      ? duo(dual.page, dual.tiles)
+      : PRESETS[preset] || (color === DEFAULT_THEME_COLOR ? {} : palette(color));
     for (const key of THEMED_KEYS) {
       if (values[key]) document.documentElement.style.setProperty(key, values[key]);
       else document.documentElement.style.removeProperty(key);
@@ -80,5 +89,5 @@ window.Theme = (() => {
   };
   apply();
   onChange(apply);
-  return { palette, contrast, PRESETS };
+  return { palette, duo, contrast, PRESETS };
 })();
