@@ -406,7 +406,10 @@ button.counter-badge.due {
 }
 
 .form-field textarea,
+.form-field select,
 .form-field input[type="number"] {
+  min-height: 44px;
+  color: var(--ink);
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -440,6 +443,45 @@ button.counter-badge.due {
 
 .config-form h3:first-child {
   margin-top: 0;
+}
+
+.excluded-section summary {
+  min-height: 44px;
+  align-content: center;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.excluded-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.excluded-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.excluded-char {
+  min-width: 1.5em;
+  font-size: 24px;
+  text-align: center;
+}
+
+.excluded-meaning {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.excluded-restore {
+  flex-shrink: 0;
+  min-height: 44px;
 }
 
 .band-swatch {

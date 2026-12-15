@@ -142,6 +142,32 @@ check('SRS keeps the two tracks of a kanji apart and sends failures back', () =>
   assert.deepEqual([...W.SrsView.requeue([b,c,d,a2],a)],[b,c,a2,d,a]);
   assert.deepEqual([...W.SrsView.requeue([b,a2],a)],[b,a2,a]);
 });
+check('Test direction limits due cards, tile color and the review queue', () => {
+  const track=level=>({level,nextSrsReviewDate:today});
+  S.replaceProgressBundle({version:2,chars:{'一':{studying:true,srs:{meaning:track(6),writing:track(0)}}}});
+  assert.equal(S.getTestDirection(),'both'); assert.equal(S.getDueCards().length,2); assert.equal(S.getChipBand('一'),1);
+  W.SrsView.renderSrsView(dataset,()=>{});
+  S.setTestDirection('meaning'); W.SrsView.refreshSrsIfEmpty();
+  assert.equal(S.getDueCards().map(c=>c.track).join(),'meaning'); assert.equal(card.direction,'meaning'); assert.equal(S.getChipBand('一'),3);
+  S.setTestDirection('writing'); W.SrsView.refreshSrsIfEmpty();
+  assert.equal(card.direction,'writing'); assert.equal(S.getChipBand('一'),1);
+  const bundle=JSON.parse(JSON.stringify(S.getProgressBundle()));
+  S.setTestDirection('both'); S.replaceProgressBundle(bundle); assert.equal(S.getTestDirection(),'writing');
+  assert.equal(S.getSrs('一').meaning.level,6);
+  S.setTestDirection('nonsense'); assert.equal(S.getTestDirection(),'both');
+  S.replaceProgressBundle({version:2,chars:{'一':{studying:true,srs:{meaning:track(0),writing:track(6)}}}});
+  assert.equal(S.getStatus('一'),1);
+  W.TestView.renderTestView(dataset,()=>{}); card=null;
+  S.setTestDirection('writing'); W.TestView.refreshTestIfEmpty();
+  assert.equal(S.getStatus('一'),3); assert.equal(card?.char,'一');
+  S.setTestDirection('both');
+});
+check('Disabled characters are listed and can be re-enabled', () => {
+  S.replaceProgressBundle({version:2,chars:{}});
+  S.setExcludedFromTests('二',true); S.setExcludedFromTests('一',true);
+  assert.equal([...S.getExcludedChars()].sort().join(),['一','二'].sort().join());
+  S.setExcludedFromTests('二',false); assert.equal([...S.getExcludedChars()].join(),'一');
+});
 check('Progress uses bundled denominators and actual SRS levels for excluded kanji', () => {
   S.replaceProgressBundle({version:2,chars:{'一':{studying:true,excludedFromTests:true,srs:{meaning:{level:0,nextSrsReviewDate:today},writing:{level:0,nextSrsReviewDate:today}}}}});
   load('js/progressChart.js'); load('js/progressView.js'); W.ProgressView.init(dataset);
@@ -218,7 +244,7 @@ check('Dual color stays readable for any pair and round-trips through exports', 
   assert.deepEqual({...S.getDualColors()},{page:'#bd5560',tiles:'#2f78cf'});
 });
 check('Configurations renders the new controls and omits obsolete options', () => {
-  load('js/configView.js'); W.ConfigView.renderConfigView();
+  load('js/configView.js'); W.ConfigView.renderConfigView(dataset);
   const html=elements.get('config-view').innerHTML;
   assert.match(html,/daily-goal/);assert.match(html,/dual-page/);assert.match(html,/dual-tiles/);assert.match(html,/theme-preset/);
   assert.doesNotMatch(html,/weight-input|convert-input|Convert old progress/);

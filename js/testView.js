@@ -4,7 +4,7 @@
 // Plain script (no ES modules), exposed as window.TestView — see state.js for why.
 
 window.TestView = (() => {
-  const { isExcludedFromTests, isStudying, getSrs, getSrsSteps, getStudyingChars } = window.State;
+  const { isExcludedFromTests, isStudying, getSrs, getSrsSteps, getStudyingChars, getTestDirection } = window.State;
   const { isLongInterval } = window.Srs;
   const { icons } = window.Ui;
   const { render: renderFlashcard, shuffle, setBottomTabsHidden } = window.Flashcard;
@@ -27,11 +27,13 @@ window.TestView = (() => {
   // with what the previous one just ended on.
   const RECENT_GAP = 5;
   let recent = [];
-  // Cards ask for the meaning, so the Meaning track is the one that counts.
+  // Cards ask for the meaning, so the Meaning track is the one that counts,
+  // unless only Writing is reviewed and Meaning can never advance.
+  const eligibilityTrack = () => (getTestDirection() === 'writing' ? 'writing' : 'meaning');
   const isEligible = (char) => {
     const srs = getSrs(char);
     return dataset.isTestEligible(char) && isStudying(char) && !isExcludedFromTests(char)
-      && Boolean(srs) && isLongInterval(srs.meaning.level, getSrsSteps().length);
+      && Boolean(srs) && isLongInterval(srs[eligibilityTrack()].level, getSrsSteps().length);
   };
   const eligibleChars = () => dataset.kanji.map((k) => k.char).filter(isEligible);
   // The eligible characters the current cycle already accounts for.
@@ -90,7 +92,7 @@ window.TestView = (() => {
     setBottomTabsHidden(container, false);
     const days = getSrsSteps().slice(-2).join(' or ');
     const hint = getStudyingChars().some((char) => dataset.isTestEligible(char))
-      ? `Practice Test is for kanji you won't see in SRS Review for a while. They join once their Meaning reaches a ${days} day interval.`
+      ? `Practice Test is for kanji you won't see in SRS Review for a while. They join once their ${eligibilityTrack() === 'writing' ? 'Writing' : 'Meaning'} reaches a ${days} day interval.`
       : 'Choose some kanji and turn on Studying to begin.';
     container.innerHTML = `
       <div class="session-empty">

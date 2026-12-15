@@ -20,6 +20,9 @@ window.State = (() => {
     return [part, typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : fallback];
   }));
   const TRACKS = ['meaning', 'writing'];
+  // Which tracks SRS Review asks. A track that is switched off keeps its level
+  // and due date, ready for when it is switched back on.
+  const cleanTestDirection = (value) => (TRACKS.includes(value) ? value : 'both');
   const DESCRIPTION_MAX_WORDS = 30;
   const KEYWORD_MAX_LENGTH = 40;
   const RTK_MIN = 1;
@@ -67,7 +70,7 @@ window.State = (() => {
   const emptyBundle = () => ({
     version: VERSION,
     chars: {},
-    uiSettings: { leftHanded: false, themeColor: DEFAULT_THEME_COLOR, themePreset: 'single', dualColors: { ...DEFAULT_DUAL_COLORS }, dailyGoal: 5 },
+    uiSettings: { leftHanded: false, themeColor: DEFAULT_THEME_COLOR, themePreset: 'single', dualColors: { ...DEFAULT_DUAL_COLORS }, dailyGoal: 5, testDirection: 'both' },
     dailyActivity: {},
     statusHistory: {},
     srsSettings: { steps: [...DEFAULT_STEPS] },
@@ -129,7 +132,7 @@ window.State = (() => {
     return {
       version: VERSION,
       chars,
-      uiSettings: { leftHanded: parsed.uiSettings?.leftHanded === true, themeColor: cleanThemeColor(parsed.uiSettings?.themeColor), themePreset: cleanPreset(parsed.uiSettings?.themePreset), dualColors: cleanDualColors(parsed.uiSettings?.dualColors), dailyGoal: cleanGoal(parsed.uiSettings?.dailyGoal) },
+      uiSettings: { leftHanded: parsed.uiSettings?.leftHanded === true, themeColor: cleanThemeColor(parsed.uiSettings?.themeColor), themePreset: cleanPreset(parsed.uiSettings?.themePreset), dualColors: cleanDualColors(parsed.uiSettings?.dualColors), dailyGoal: cleanGoal(parsed.uiSettings?.dailyGoal), testDirection: cleanTestDirection(parsed.uiSettings?.testDirection) },
       dailyActivity: cleanActivity(parsed.dailyActivity),
       statusHistory: cleanHistory(parsed.statusHistory),
       srsSettings: { steps: cleanSteps(parsed.srsSettings?.steps) },
@@ -205,12 +208,12 @@ window.State = (() => {
     for (const listener of listeners) listener(chars);
   };
 
-  // Where a kanji really stands: 0 = not studying, else the band of the lower of
-  // its two tracks. Unlike getChipBand, excluding it from tests changes nothing.
+  // Where a kanji really stands: 0 = not studying, else the band of the lowest
+  // of its active tracks. Unlike getChipBand, excluding it from tests changes nothing.
   const getStatus = (char) => {
     if (!isStudying(char)) return 0;
     const srs = chars[char].srs;
-    return srs ? bandForLevel(Math.min(srs.meaning.level, srs.writing.level), srsSettings.steps.length) : 1;
+    return srs ? bandForLevel(Math.min(...getActiveTracks().map((track) => srs[track].level)), srsSettings.steps.length) : 1;
   };
 
   const historyDates = () => Object.keys(statusHistory).sort();
@@ -278,7 +281,18 @@ window.State = (() => {
 
   const setExcludedFromTests = (char, excluded) => updateChar(char, { excludedFromTests: excluded === true });
 
+  const getExcludedChars = () => Object.keys(chars).filter(isExcludedFromTests);
+
   const getStudyingChars = () => Object.keys(chars).filter(isStudying);
+
+  const getTestDirection = () => uiSettings.testDirection;
+  const setTestDirection = (value) => {
+    uiSettings = { ...uiSettings, testDirection: cleanTestDirection(value) };
+    logAllStatuses();
+    persistLocal();
+    notify();
+  };
+  const getActiveTracks = () => (uiSettings.testDirection === 'both' ? [...TRACKS] : [uiSettings.testDirection]);
 
   const getSrs = (char) => chars[char]?.srs || null;
 
@@ -322,7 +336,7 @@ window.State = (() => {
     return Object.values(chars).filter((c) => c.studying && c.activatedOn === todayStr).length;
   };
 
-  // Every (char, track name) of a studying kanji whose track is due today.
+  // Every (char, track name) of a studying kanji whose active track is due today.
   const getDueCards = () => {
     const todayStr = today();
     const cards = [];
@@ -331,21 +345,21 @@ window.State = (() => {
       if (isExcludedFromTests(char) || !kanjiChars.has(char) || char === '丨' || char === '｜') continue;
       const srs = chars[char].srs;
       if (!srs) continue;
-      for (const track of TRACKS) {
+      for (const track of getActiveTracks()) {
         if (isDue(srs[track], todayStr)) cards.push({ char, track });
       }
     }
     return cards;
   };
 
-  // 0 = not studying, else 1..3. A kanji shows the lower of its two track
-  // levels; a studying char with no SRS (a plain radical) is always the top band.
+  // 0 = not studying, else 1..3. A kanji shows the lowest level among its
+  // active tracks; a studying char with no SRS (a plain radical) is always the top band.
   const getChipBand = (char) => {
     if (isExcludedFromTests(char)) return 3;
     if (!isStudying(char)) return 0;
     const srs = chars[char].srs;
     return srs
-      ? bandForLevel(Math.min(srs.meaning.level, srs.writing.level), srsSettings.steps.length)
+      ? bandForLevel(Math.min(...getActiveTracks().map((track) => srs[track].level)), srsSettings.steps.length)
       : 3;
   };
 
@@ -430,7 +444,11 @@ window.State = (() => {
     setStudying,
     isExcludedFromTests,
     setExcludedFromTests,
+    getExcludedChars,
     getStudyingChars,
+    getTestDirection,
+    setTestDirection,
+    getActiveTracks,
     getSrs,
     getSrsSteps,
     setSrsSteps,

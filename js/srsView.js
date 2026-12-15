@@ -5,7 +5,7 @@
 // Plain script (no ES modules), exposed as window.SrsView — see state.js for why.
 
 window.SrsView = (() => {
-  const { isExcludedFromTests, getDueCards, getStudyingChars, getSrs, gradeTrack } = window.State;
+  const { isExcludedFromTests, getDueCards, getStudyingChars, getSrs, gradeTrack, getActiveTracks } = window.State;
   const { icons, srsTracksHtml } = window.Ui;
   const { today, daysBetween } = window.Srs;
   const { render: renderFlashcard, shuffle, setBottomTabsHidden } = window.Flashcard;
@@ -71,7 +71,7 @@ window.SrsView = (() => {
       .filter((char) => dataset.isTestEligible(char) && !isExcludedFromTests(char))
       .map(getSrs)
       .filter(Boolean)
-      .flatMap((srs) => [srs.meaning.nextSrsReviewDate, srs.writing.nextSrsReviewDate]);
+      .flatMap((srs) => getActiveTracks().map((track) => srs[track].nextSrsReviewDate));
     if (dues.length === 0) return null;
     return daysBetween(today(), dues.reduce((min, due) => (due < min ? due : min)));
   };
@@ -185,10 +185,11 @@ window.SrsView = (() => {
     startSession();
   };
 
-  // Prune excluded cards even from a session already underway. Empty sessions
+  // Prune excluded cards and switched-off tracks even from a session already underway. Empty sessions
   // pick up newly enabled or re-included due cards.
   const refreshSrsIfEmpty = () => {
-    const remaining = queue.filter((card) => !isExcludedFromTests(card.char));
+    const tracks = getActiveTracks();
+    const remaining = queue.filter((card) => !isExcludedFromTests(card.char) && tracks.includes(card.track));
     if (remaining.length !== queue.length) {
       total -= queue.length - remaining.length;
       queue = remaining;

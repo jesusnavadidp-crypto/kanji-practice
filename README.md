@@ -29,8 +29,9 @@ A minimal, static, offline-first app for drilling Japanese radicals and kanji:
   card is re-queued. A card is
   due by calendar day, not by hour. A kanji's two cards are shuffled at least 5
   places apart (as far as a short queue allows), so one doesn't give away the
-  other. The session ends with a "done for today" report.
-- **Practice Test** (in the ☰ menu) — uniform shuffled cycles through the studying kanji you won't see in SRS Review for a while: those whose Meaning track is on one of the last two SRS steps (30 and 60 days by default). Every eligible kanji appears once before the next cycle, and a new cycle doesn't open with the last few kanji of the previous one (up to 5, or half the pool if smaller). It never changes SRS.
+  other. The session ends with a "done for today" report. Configurations →
+  Tests can limit review to one direction (Both is the default).
+- **Practice Test** (in the ☰ menu) — uniform shuffled cycles through the studying kanji you won't see in SRS Review for a while: those whose Meaning track is on one of the last two SRS steps (30 and 60 days by default). Every eligible kanji appears once before the next cycle, and a new cycle doesn't open with the last few kanji of the previous one (up to 5, or half the pool if smaller). With review set to Kanji only, the Writing track counts instead. It never changes SRS.
 - **RTK keyword and number** — per kanji, both optional. The number you enter
   replaces the KANJIDIC2 one everywhere (detail subtitle, card corner, and the
   Radicals/Kanji ordering). On the Writing front the keyword, when set, is the
@@ -44,7 +45,9 @@ A minimal, static, offline-first app for drilling Japanese radicals and kanji:
   while reviews are pending.
 - **Configurations** (in the ☰ menu) — the SRS steps editor (add/remove steps, 1–12
   steps of 1–365 days, strictly increasing; nothing is stored until Save, "Reset to
-  default" restores 1·3·7·14·30·60), appearance presets, controls, and a daily new-kanji goal (default 5; 0 disables it). Legacy files still convert automatically on import. Changing the ladder never moves existing
+  default" restores 1·3·7·14·30·60), the test settings (which direction SRS
+  Review asks, plus a Disabled list of everything excluded from tests, each with
+  an Enable button), appearance presets, controls, and a daily new-kanji goal (default 5; 0 disables it). Legacy files still convert automatically on import. Changing the ladder never moves existing
   schedules: it applies from the next review, and a level above a shortened ladder
   counts as its last step.
 - **AI Text** (in the ☰ menu) — builds a writing-practice prompt for an LLM
@@ -58,7 +61,7 @@ than primary tabs, so they don't fight over that footer space with the other two
 
 Chip colors: a single blue scale by SRS band — neutral (not studying), then
 bands 1–3 from light to deep (relative to the ladder length: the first third of
-the steps is band 1, the second band 2, the rest band 3). A kanji shows the lower of its two track levels; a
+the steps is band 1, the second band 2, the rest band 3). A kanji shows the lower of its two track levels (or the one track being tested); a
 studying radical is painted with the deepest band. See "Design guidelines" below
 before picking a new color anywhere in the app.
 
@@ -320,7 +323,7 @@ Existing files retain their progress and begin with empty daily history. The hea
 shows today's count/target and celebrates completion once per day on that browser,
 with reduced-motion support. Configure the target under Configurations → Daily goal.
 The default is 5; set 0 to disable. `dailyActivity`, `studiedBefore`, `uiSettings.dailyGoal`
-and `uiSettings.themePreset` travel with exports. Older app versions do not retain
+`uiSettings.themePreset` and `uiSettings.testDirection` travel with exports. Older app versions do not retain
 these new fields when re-exporting; keep devices updated to preserve daily history.
 Obsolete practice weights are ignored on import and omitted from new exports.
 

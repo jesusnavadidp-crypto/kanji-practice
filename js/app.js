@@ -191,7 +191,7 @@
     renderTestView(dataset, () => showView('kanji'));
     renderSrsView(dataset, () => showView('kanji'));
     renderAiTextView(dataset);
-    renderConfigView();
+    renderConfigView(dataset);
     window.ProgressView.init(dataset);
 
     refreshCounters();
