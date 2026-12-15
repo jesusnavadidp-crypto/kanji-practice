@@ -1,4 +1,4 @@
-// Appearance, daily goal, controls and SRS ladder settings.
+// Appearance, daily goal, controls, test and SRS ladder settings.
 window.ConfigView = (() => {
   const {
     DEFAULT_THEME_COLOR,
@@ -14,10 +14,14 @@ window.ConfigView = (() => {
     setLeftHanded,
     getSrsSteps,
     setSrsSteps,
+    getTestDirection,
+    setTestDirection,
+    getExcludedChars,
+    setExcludedFromTests,
     onChange,
   } = window.State;
   const { DEFAULT_STEPS, MIN_STEPS, MAX_STEPS, MIN_STEP_DAYS, MAX_STEP_DAYS, isValidSteps } = window.Srs;
-  const { icons } = window.Ui;
+  const { icons, escapeHtml } = window.Ui;
 
   const container = document.getElementById('config-view');
   // Local draft of the ladder: entries are numbers, or null for an empty /
@@ -25,6 +29,7 @@ window.ConfigView = (() => {
   // the draft has unsaved edits.
   let draft = getSrsSteps();
   let savedSteps = getSrsSteps();
+  let dataset = null;
 
   const isDirty = () => draft.length !== savedSteps.length || draft.some((v, i) => v !== savedSteps[i]);
 
@@ -105,8 +110,31 @@ window.ConfigView = (() => {
     renderStepRows();
   };
 
-  const renderConfigView = () => {
+  // Everything switched off with "Exclude from tests", in RTK order, so an
+  // accidental tap during a test can be found and undone.
+  const renderExcludedList = () => {
+    const list = container.querySelector('#excluded-list');
+    if (!list || !dataset) return;
+    const order = (char) => dataset.getRtkNumber(char) ?? Number.MAX_SAFE_INTEGER;
+    const excluded = getExcludedChars().sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+    container.querySelector('#excluded-count').textContent = `Disabled (${excluded.length})`;
+    list.innerHTML = excluded.length
+      ? excluded.map((char) => {
+          const meaning = dataset.getKeyword(char) || dataset.getReadings(char)?.meanings.slice(0, 3).join(', ') || '';
+          return `<li class="excluded-row">
+            <span class="excluded-char">${escapeHtml(char)}</span>
+            <span class="excluded-meaning">${escapeHtml(meaning)}</span>
+            <button type="button" class="icon-btn excluded-restore" data-char="${escapeHtml(char)}" aria-label="Enable ${escapeHtml(char)}">Enable</button>
+          </li>`;
+        }).join('')
+      : '<li class="stat-line">Nothing is disabled.</li>';
+    list.querySelectorAll('.excluded-restore').forEach((btn) => {
+      btn.addEventListener('click', () => setExcludedFromTests(btn.dataset.char, false));
+    });
+  };
 
+  const renderConfigView = (loadedDataset) => {
+    dataset = loadedDataset;
 
     container.innerHTML = `
       <div class="config-form">
@@ -133,6 +161,17 @@ window.ConfigView = (() => {
         <h3>Controls</h3>
         <label class="preference-toggle"><span>Left-handed mode</span><input type="checkbox" id="left-handed-mode" role="switch" ${isLeftHanded() ? 'checked' : ''} /></label>
         <p class="stat-line">Places Correct on the left in Practice and SRS.</p>
+
+        <h3>Tests</h3>
+        <label class="form-field"><span>SRS Review asks</span><select id="test-direction">
+          ${[['both', 'Both (default)'], ['meaning', 'Meaning only (kanji → meaning)'], ['writing', 'Kanji only (meaning → kanji)']].map(([id, label]) => `<option value="${id}" ${getTestDirection() === id ? 'selected' : ''}>${label}</option>`).join('')}
+        </select></label>
+        <p class="stat-line">Tile colors follow what you test. A direction you turn off keeps its progress.</p>
+        <details class="excluded-section">
+          <summary id="excluded-count">Disabled</summary>
+          <p class="stat-line">Left out of Practice and SRS by "Exclude from tests".</p>
+          <ul id="excluded-list" class="excluded-list"></ul>
+        </details>
 
         <h3>SRS steps</h3>
         <p class="stat-line">Days until the next review after each correct answer.</p>
@@ -161,6 +200,8 @@ window.ConfigView = (() => {
     container.querySelector('#left-handed-mode').addEventListener('change', (event) => {
       setLeftHanded(event.target.checked);
     });
+    container.querySelector('#test-direction').addEventListener('change', (event) => setTestDirection(event.target.value));
+    renderExcludedList();
     renderStepRows();
     container.querySelector('#steps-add').addEventListener('click', addStep);
     container.querySelector('#steps-reset').addEventListener('click', () => {
@@ -192,6 +233,9 @@ window.ConfigView = (() => {
     if (reset) reset.disabled = getThemeColor() === DEFAULT_THEME_COLOR && getThemePreset() === 'single';
     const handedness = container.querySelector('#left-handed-mode');
     if (handedness) handedness.checked = isLeftHanded();
+    const direction = container.querySelector('#test-direction');
+    if (direction) direction.value = getTestDirection();
+    renderExcludedList();
     const current = getSrsSteps();
     if (current.length === savedSteps.length && current.every((v, i) => v === savedSteps[i])) return;
     const wasDirty = isDirty();

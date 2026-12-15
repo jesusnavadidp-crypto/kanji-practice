@@ -62,7 +62,7 @@ window.ProgressView = (() => {
       <div id="progress-history"></div>
       ${row('RTK · Volume 1, sixth edition', chars.filter((char) => dataset.getRtk(char)))}
       <h2>JLPT</h2>${sections.map(([level, list]) => row(`JLPT N${level}`, list, listHtml(level, list))).join('')}
-      <p class="stat-line">Each JLPT row uses its own bundled list, in RTK order. A kanji's status follows the lower of its Meaning and Writing levels. Mature means the final SRS band; both tracks must reach it for the combined count. Excluded kanji retain their study progress.</p>
+      <p class="stat-line">Each JLPT row uses its own bundled list, in RTK order. A kanji's status follows the lower of its Meaning and Writing levels, or the one you review if you test a single direction. Mature means the final SRS band; both tracks must reach it for the combined count. Excluded kanji retain their study progress.</p>
       </div>`;
     window.ProgressChart.render(root.querySelector('#progress-history'), dataset, openDetail);
     root.querySelectorAll('.progress-kanji').forEach((details) => {
