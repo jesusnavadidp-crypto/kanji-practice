@@ -39,11 +39,37 @@ window.State = (() => {
     .filter(([date]) => isDateString(date)).map(([date, chars]) => [date, [...new Set((Array.isArray(chars) ? chars : [])
       .filter((char) => kanjiChars.has(char) && char !== '丨' && char !== '｜'))]]));
 
+  const isTrackedKanji = (char) => kanjiChars.has(char) && char !== '丨' && char !== '｜';
+
+  // Status history is a change log: { date: { char: status } }, holding only the
+  // kanji whose status that day ended up different. Files store each day compactly
+  // as { status: 'chars' }, e.g. { '2026-01-31': { 1: '一二', 2: '三' } }.
+  const cleanHistory = (value) => {
+    const history = {};
+    for (const [date, groups] of Object.entries(isPlainObject(value) ? value : {})) {
+      if (!isDateString(date) || !isPlainObject(groups)) continue;
+      const changes = {};
+      for (const status of [0, 1, 2, 3]) {
+        if (typeof groups[status] !== 'string') continue;
+        for (const char of groups[status]) if (isTrackedKanji(char)) changes[char] = status;
+      }
+      if (Object.keys(changes).length) history[date] = changes;
+    }
+    return history;
+  };
+
+  const packHistory = (history) => Object.fromEntries(Object.entries(history).map(([date, changes]) => {
+    const groups = {};
+    for (const [char, status] of Object.entries(changes)) groups[status] = (groups[status] || '') + char;
+    return [date, groups];
+  }));
+
   const emptyBundle = () => ({
     version: VERSION,
     chars: {},
     uiSettings: { leftHanded: false, themeColor: DEFAULT_THEME_COLOR, themePreset: 'single', dualColors: { ...DEFAULT_DUAL_COLORS }, dailyGoal: 5 },
     dailyActivity: {},
+    statusHistory: {},
     srsSettings: { steps: [...DEFAULT_STEPS] },
   });
 
@@ -105,6 +131,7 @@ window.State = (() => {
       chars,
       uiSettings: { leftHanded: parsed.uiSettings?.leftHanded === true, themeColor: cleanThemeColor(parsed.uiSettings?.themeColor), themePreset: cleanPreset(parsed.uiSettings?.themePreset), dualColors: cleanDualColors(parsed.uiSettings?.dualColors), dailyGoal: cleanGoal(parsed.uiSettings?.dailyGoal) },
       dailyActivity: cleanActivity(parsed.dailyActivity),
+      statusHistory: cleanHistory(parsed.statusHistory),
       srsSettings: { steps: cleanSteps(parsed.srsSettings?.steps) },
     };
   };
@@ -168,7 +195,7 @@ window.State = (() => {
   };
 
   const initial = readLocalStorage();
-  let { chars, srsSettings, uiSettings, dailyActivity } = initial.bundle;
+  let { chars, srsSettings, uiSettings, dailyActivity, statusHistory } = initial.bundle;
   const listeners = new Set();
 
   const persistLocal = () =>
@@ -177,6 +204,43 @@ window.State = (() => {
   const notify = () => {
     for (const listener of listeners) listener(chars);
   };
+
+  // Where a kanji really stands: 0 = not studying, else the band of the lower of
+  // its two tracks. Unlike getChipBand, excluding it from tests changes nothing.
+  const getStatus = (char) => {
+    if (!isStudying(char)) return 0;
+    const srs = chars[char].srs;
+    return srs ? bandForLevel(Math.min(srs.meaning.level, srs.writing.level), srsSettings.steps.length) : 1;
+  };
+
+  const historyDates = () => Object.keys(statusHistory).sort();
+
+  // The latest logged status of every kanji, replayed from the log.
+  let logged = {};
+  const replayHistory = () => {
+    logged = Object.assign({}, ...historyDates().map((date) => statusHistory[date]));
+  };
+
+  // Logs today's status of any given kanji that differs from its latest entry;
+  // returns whether anything was added. Never writes before the newest entry, so
+  // a clock or time zone moving back can't reorder the log.
+  const logStatuses = (candidates) => {
+    const changes = {};
+    for (const char of candidates) {
+      if (isTrackedKanji(char) && getStatus(char) !== (logged[char] ?? 0)) changes[char] = getStatus(char);
+    }
+    if (Object.keys(changes).length === 0) return false;
+    const date = [today(), ...historyDates().slice(-1)].sort().pop();
+    statusHistory = { ...statusHistory, [date]: { ...statusHistory[date], ...changes } };
+    Object.assign(logged, changes);
+    return true;
+  };
+
+  // For changes that can touch everything: startup, a loaded file, a new ladder.
+  const logAllStatuses = () => logStatuses(new Set([...Object.keys(chars), ...Object.keys(logged)]));
+
+  // [date, { char: status }] pairs, oldest first. The first one is the starting point.
+  const getStatusHistory = () => historyDates().map((date) => [date, { ...statusHistory[date] }]);
 
   // Writes one char's record (merged over any existing one) and publishes.
   const updateChar = (char, changes) => {
@@ -189,6 +253,7 @@ window.State = (() => {
       rtk: null,
     };
     chars = { ...chars, [char]: { ...existing, ...changes } };
+    logStatuses([char]);
     persistLocal();
     notify();
   };
@@ -225,6 +290,7 @@ window.State = (() => {
   const setSrsSteps = (steps) => {
     if (!isValidSteps(steps)) return false;
     srsSettings = { steps: [...steps] };
+    logAllStatuses();
     persistLocal();
     notify();
     return true;
@@ -336,12 +402,15 @@ window.State = (() => {
     srsSettings,
     uiSettings,
     dailyActivity,
+    statusHistory: packHistory(statusHistory),
   });
 
   // Replaces everything from a loaded/imported file; a legacy file is converted
   // on the way in by the normalizer.
   const replaceProgressBundle = (parsed) => {
-    ({ chars, srsSettings, uiSettings, dailyActivity } = normalizeStoredData(parsed));
+    ({ chars, srsSettings, uiSettings, dailyActivity, statusHistory } = normalizeStoredData(parsed));
+    replayHistory();
+    logAllStatuses();
     persistLocal();
     notify();
   };
@@ -351,7 +420,8 @@ window.State = (() => {
     return () => listeners.delete(listener);
   };
 
-  if (initial.migrated) persistLocal();
+  replayHistory();
+  if (logAllStatuses() || initial.migrated) persistLocal();
 
   return {
     DESCRIPTION_MAX_WORDS,
@@ -376,6 +446,8 @@ window.State = (() => {
     getActivatedTodayCount,
     getDueCards,
     getChipBand,
+    getStatus,
+    getStatusHistory,
     DEFAULT_THEME_COLOR,
     getDailyGoal,
     setDailyGoal,

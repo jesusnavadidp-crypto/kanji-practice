@@ -27,10 +27,10 @@ window.Flashcard = (() => {
   // never leaves you without a way back. The "is it on screen" guard matters
   // because render() runs even while a session view is in the background — at
   // startup, and whenever a progress change elsewhere makes its pool
-  // non-empty — and none of that should be able to hide the bar while you're
-  // actually looking at Radicals/Kanji.
+  // empty or non-empty — and none of that should hide the bar while you're
+  // looking at Radicals/Kanji, or bring it back over another view's card.
   const setBottomTabsHidden = (viewEl, hidden) => {
-    if (hidden && viewEl.classList.contains('hidden')) return;
+    if (viewEl.classList.contains('hidden')) return;
     document.getElementById('bottom-tabs').classList.toggle('hidden', hidden);
   };
 

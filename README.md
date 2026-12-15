@@ -30,7 +30,7 @@ A minimal, static, offline-first app for drilling Japanese radicals and kanji:
   due by calendar day, not by hour. A kanji's two cards are shuffled at least 5
   places apart (as far as a short queue allows), so one doesn't give away the
   other. The session ends with a "done for today" report.
-- **Practice Test** (in the ☰ menu) — uniform shuffled cycles through your studying kanji. Every eligible kanji appears once before the next cycle, and a new cycle doesn't open with the last few kanji of the previous one (up to 5, or half the pool if smaller). It never changes SRS.
+- **Practice Test** (in the ☰ menu) — uniform shuffled cycles through the studying kanji you won't see in SRS Review for a while: those whose Meaning track is on one of the last two SRS steps (30 and 60 days by default). Every eligible kanji appears once before the next cycle, and a new cycle doesn't open with the last few kanji of the previous one (up to 5, or half the pool if smaller). It never changes SRS.
 - **RTK keyword and number** — per kanji, both optional. The number you enter
   replaces the KANJIDIC2 one everywhere (detail subtitle, card corner, and the
   Radicals/Kanji ordering). On the Writing front the keyword, when set, is the
@@ -300,6 +300,20 @@ coverage and separate JLPT N5–N1 summaries. Counts are derived from Studying a
 actual Meaning/Writing SRS levels, including excluded kanji; personal RTK number
 overrides never change catalog membership. Mature means the final SRS band.
 
+Each JLPT section also lists all its kanji in RTK order (your number override when
+set), colored by status: not studying, new, learning or mature, from the lower of the
+two track levels. Tap one for its details, or the section's counts to fold the list.
+RTK has no list because of its size. Excluded kanji show their real status here.
+
+**Your kanji over time** stacks the new, learning and mature counts per day. Filter by
+time range and by section (All, RTK, N5–N1), tap a status to hide or show it, and
+hover, tap, drag or use the arrow keys to pick a day: the counts show that day's change
+and the kanji that moved up or down are listed below. Recording starts the first time
+this version opens, because earlier levels were never stored. `js/progressChart.js` replays `statusHistory`,
+a change log of `{ date: { status: 'kanji' } }` (0 = stopped studying, 1–3 = the bands)
+kept by `js/state.js` and included in exports. Past days are never rewritten, even when
+the SRS steps change.
+
 The daily goal counts each kanji only on its first studying activation. Component-only
 radicals, review answers, Practice answers, and repeated activations do not count.
 Existing files retain their progress and begin with empty daily history. The header
@@ -310,7 +324,7 @@ and `uiSettings.themePreset` travel with exports. Older app versions do not reta
 these new fields when re-exporting; keep devices updated to preserve daily history.
 Obsolete practice weights are ignored on import and omitted from new exports.
 
-Practice uses uniform shuffled cycles rather than SRS weights. This provides even
+Practice draws on the last two SRS steps only, in uniform shuffled cycles rather than by SRS weights. This provides even
 coverage; use SRS Review for scheduled reinforcement. Changing eligibility mid-cycle
 keeps the cycle: removed kanji drop out of it and added ones join at random places.
 Start New Test starts a fresh shuffled cycle. A one-kanji pool necessarily

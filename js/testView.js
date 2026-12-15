@@ -1,9 +1,11 @@
-// Practice Test drills studying kanji in uniform shuffled cycles.
+// Practice Test drills, in uniform shuffled cycles, the studying kanji that SRS
+// will not bring back for a long time: Meaning on one of the last two steps.
 // Practice never grades an SRS track.
 // Plain script (no ES modules), exposed as window.TestView — see state.js for why.
 
 window.TestView = (() => {
-  const { isExcludedFromTests, isStudying } = window.State;
+  const { isExcludedFromTests, isStudying, getSrs, getSrsSteps, getStudyingChars } = window.State;
+  const { isLongInterval } = window.Srs;
   const { icons } = window.Ui;
   const { render: renderFlashcard, shuffle, setBottomTabsHidden } = window.Flashcard;
 
@@ -18,16 +20,20 @@ window.TestView = (() => {
   let finished = false;
 
   // Uniform coverage: each eligible character appears once per shuffled cycle.
-  // Practice reads eligibility only and never grades or reads SRS maturity.
+  // Practice reads SRS levels for eligibility only and never grades them.
   let bag = [];
   let bagIndex = 0;
   // The last few characters dealt, oldest first, so a new cycle doesn't open
   // with what the previous one just ended on.
   const RECENT_GAP = 5;
   let recent = [];
-  const eligibleChars = () => dataset.kanji
-    .filter((k) => dataset.isTestEligible(k.char) && isStudying(k.char) && !isExcludedFromTests(k.char))
-    .map((k) => k.char);
+  // Cards ask for the meaning, so the Meaning track is the one that counts.
+  const isEligible = (char) => {
+    const srs = getSrs(char);
+    return dataset.isTestEligible(char) && isStudying(char) && !isExcludedFromTests(char)
+      && Boolean(srs) && isLongInterval(srs.meaning.level, getSrsSteps().length);
+  };
+  const eligibleChars = () => dataset.kanji.map((k) => k.char).filter(isEligible);
   // The eligible characters the current cycle already accounts for.
   let pool = new Set();
   const buildBag = () => {
@@ -46,7 +52,7 @@ window.TestView = (() => {
       bagIndex = 0;
     }
     if (bag.length === 0) return null;
-    if (isExcludedFromTests(bag[bagIndex]) || !isStudying(bag[bagIndex])) {
+    if (!isEligible(bag[bagIndex])) {
       bag.splice(bagIndex, 1);
       return dealNext();
     }
@@ -82,10 +88,14 @@ window.TestView = (() => {
 
   const renderEmptyState = () => {
     setBottomTabsHidden(container, false);
+    const days = getSrsSteps().slice(-2).join(' or ');
+    const hint = getStudyingChars().some((char) => dataset.isTestEligible(char))
+      ? `Practice Test is for kanji you won't see in SRS Review for a while. They join once their Meaning reaches a ${days} day interval.`
+      : 'Choose some kanji and turn on Studying to begin.';
     container.innerHTML = `
       <div class="session-empty">
         <h2>No kanji to practice yet</h2>
-        <p class="stat-line">Choose some kanji and turn on Studying to begin.</p>
+        <p class="stat-line">${hint}</p>
         <button type="button" class="primary-btn" id="test-browse-btn">Browse kanji</button>
       </div>
     `;
@@ -170,7 +180,7 @@ window.TestView = (() => {
       bag = remaining;
       bagIndex = 0;
     }
-    if (!finished && currentChar && (isExcludedFromTests(currentChar) || !isStudying(currentChar))) {
+    if (!finished && currentChar && !isEligible(currentChar)) {
       currentChar = dealNext();
       flipped = false;
       render();
