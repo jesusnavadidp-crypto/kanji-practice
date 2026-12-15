@@ -40,9 +40,10 @@ window.Ui = (() => {
   };
 
   // The character tile used by every grid in the app (radicals, kanji,
-  // sub-components) — always colored by its current band (0 = not studying).
-  const chipHtml = (char, { title = '' } = {}) =>
-    `<button class="chip band-${getChipBand(char)}${isExcludedFromTests(char) ? ' excluded' : ''}" aria-label="${escapeHtml(char)}${isExcludedFromTests(char) ? ' — excluded from tests' : ''}" data-char="${char}"${title ? ` title="${title}"` : ''}>${char}</button>`;
+  // sub-components) — colored by its current band (0 = not studying) unless the
+  // caller passes one (Progress shows the real status of excluded kanji).
+  const chipHtml = (char, { title = '', band = getChipBand(char) } = {}) =>
+    `<button class="chip band-${band}${isExcludedFromTests(char) ? ' excluded' : ''}" aria-label="${escapeHtml(char)}${isExcludedFromTests(char) ? ' — excluded from tests' : ''}" data-char="${char}"${title ? ` title="${title}"` : ''}>${char}</button>`;
 
   const bindChips = (root, onSelect) => {
     root.querySelectorAll('.chip').forEach((chip) => {

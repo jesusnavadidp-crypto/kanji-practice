@@ -43,13 +43,13 @@
   };
 
   // Floating "scroll to top" button — only where a view can actually get long
-  // enough to need it (the two primary tabs' chip grids), and only once
+  // enough to need it (the chip grids of the two primary tabs and Progress), and only once
   // there's somewhere to scroll back up from.
   const SCROLL_TOP_THRESHOLD_PX = 300;
 
   const updateScrollTopVisibility = () => {
-    const onPrimaryTab = PRIMARY_TABS.includes(document.querySelector('.tab.active')?.dataset.tab);
-    document.getElementById('scroll-top-btn').classList.toggle('hidden', !onPrimaryTab || window.scrollY < SCROLL_TOP_THRESHOLD_PX);
+    const isLongView = [...PRIMARY_TABS, 'progress'].some((name) => !views[name].classList.contains('hidden'));
+    document.getElementById('scroll-top-btn').classList.toggle('hidden', !isLongView || window.scrollY < SCROLL_TOP_THRESHOLD_PX);
   };
 
   const initScrollToTop = () => {
@@ -167,8 +167,8 @@
 
     document.getElementById('progress-menu-btn').addEventListener('click', () => {
       menu.classList.add('hidden');
-      window.ProgressView.refresh();
       showView('progress');
+      window.ProgressView.refresh();
     });
 
     document.getElementById('config-menu-btn').addEventListener('click', () => {
@@ -197,10 +197,12 @@
     refreshCounters();
     setInterval(() => {
       refreshCounters();
-      window.ProgressView.refresh();
+      window.ProgressView.refreshOnNewDay();
     }, 60000);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') refreshCounters();
+      if (document.visibilityState !== 'visible') return;
+      refreshCounters();
+      window.ProgressView.refreshOnNewDay();
     });
 
     onChange(() => {

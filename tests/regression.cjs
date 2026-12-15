@@ -7,7 +7,7 @@ let checks = 0;
 const check = (name, fn) => { fn(); checks++; };
 const storage = new Map();
 const elements = new Map();
-const element = () => ({ innerHTML: '', textContent: '', classList: { toggle() {}, contains() { return false; }, add() {}, remove() {} }, addEventListener() {}, querySelector() { return element(); }, querySelectorAll() { return []; } });
+const element = () => ({ innerHTML: '', textContent: '', classList: { toggle() {}, contains() { return false; }, add() {}, remove() {} }, addEventListener() {}, setAttribute() {}, querySelector() { return element(); }, querySelectorAll() { return []; } });
 const document = { getElementById(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); }, querySelectorAll() { return []; } };
 const ctx = vm.createContext({ window: {}, document, localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v) }, console });
 const load = file => vm.runInContext(fs.readFileSync(path.join(base, file), 'utf8'), ctx, { filename: file });
@@ -42,7 +42,9 @@ check('Legacy conversion remains available internally', () => {
 });
 S.replaceProgressBundle({version:2,chars:{}});
 const pool = ['一','二','三','四','五','六','七','八','九','十','百','千'];
-for (const char of pool) S.setStudying(char,true,{isKanji:true});
+const longTerm=(chars,meaning=5,writing=0)=>S.replaceProgressBundle({version:2,chars:Object.fromEntries(chars.map(char=>[char,
+  {studying:true,srs:{meaning:{level:meaning,nextSrsReviewDate:'2099-01-01'},writing:{level:writing,nextSrsReviewDate:'2099-01-01'}}}]))});
+longTerm(pool);
 let card;
 W.Flashcard.render = (_, opts) => {card=opts;};
 load('js/testView.js');
@@ -88,8 +90,7 @@ check('Swipes can start on chip buttons but not on text controls', () => {
   swipeFrom('input'); assert.equal(moved,1);
 });
 check('Practice keeps its cycle when the pool changes mid-way', () => {
-  S.replaceProgressBundle({version:2,chars:{}});
-  for (const char of pool) S.setStudying(char,true,{isKanji:true});
+  longTerm(pool);
   W.TestView.refreshTestIfEmpty();
   card.onAnswer(true);
   const dealt=new Set();
@@ -104,12 +105,26 @@ check('Practice keeps its cycle when the pool changes mid-way', () => {
   assert.equal(dealt.size,pool.length-1);
 });
 check('A new practice cycle does not open with what just ended the last one', () => {
-  S.replaceProgressBundle({version:2,chars:{}});
-  for (const char of pool) S.setStudying(char,true,{isKanji:true});
+  longTerm(pool);
   W.TestView.renderTestView(dataset,()=>{});
   const seen=[];
   for(let i=0;i<pool.length*200;i++) {seen.push(card.char);card.onAnswer(true);}
   for(let i=0;i<seen.length;i++) assert.ok(!seen.slice(Math.max(0,i-5),i).includes(seen[i]));
+});
+check('Practice only deals kanji whose Meaning is on the last two steps', () => {
+  const track=level=>({level,nextSrsReviewDate:'2099-01-01'});
+  const at=(meaning,writing=0)=>({studying:true,srs:{meaning:track(meaning),writing:track(writing)}});
+  S.replaceProgressBundle({version:2,chars:{'一':at(4,6),'二':at(5),'三':at(6),'四':at(0),'五':at(9),'六':{...at(6),studying:false}}});
+  W.TestView.renderTestView(dataset,()=>{});
+  const dealt=new Set(); for(let i=0;i<30;i++) {dealt.add(card.char);card.onAnswer(true);}
+  assert.deepEqual([...dealt].sort(),['二','三','五'].sort());
+  // A failed review drops the kanji out of the session.
+  const failed=card.char; S.gradeTrack(failed,'meaning',false); W.TestView.refreshTestIfEmpty();
+  for(let i=0;i<30;i++) {assert.notEqual(card.char,failed);card.onAnswer(true);}
+  S.replaceProgressBundle({version:2,chars:{'一':at(3)}}); W.TestView.renderTestView(dataset,()=>{});
+  assert.match(elements.get('test-view').innerHTML,/30 or 60 day/);
+  assert.deepEqual([0,1].map(level=>W.Srs.isLongInterval(level,1)),[false,true]);
+  assert.deepEqual([0,1,2].map(level=>W.Srs.isLongInterval(level,2)),[false,true,true]);
 });
 load('js/srsView.js');
 check('SRS keeps the two tracks of a kanji apart and sends failures back', () => {
@@ -129,9 +144,48 @@ check('SRS keeps the two tracks of a kanji apart and sends failures back', () =>
 });
 check('Progress uses bundled denominators and actual SRS levels for excluded kanji', () => {
   S.replaceProgressBundle({version:2,chars:{'一':{studying:true,excludedFromTests:true,srs:{meaning:{level:0,nextSrsReviewDate:today},writing:{level:0,nextSrsReviewDate:today}}}}});
-  load('js/progressView.js'); W.ProgressView.init(dataset);
+  load('js/progressChart.js'); load('js/progressView.js'); W.ProgressView.init(dataset);
   const html=elements.get('progress-view').innerHTML;
   assert.match(html,/1 \/ 2200 studying/);assert.match(html,/1 \/ 79 studying/);assert.match(html,/Mature: 0 both tracks/);
+});
+const plain=value=>JSON.parse(JSON.stringify(value));
+check('Status changes are logged per day, survive exports and ignore bad data', () => {
+  const track=level=>({level,nextSrsReviewDate:today});
+  S.replaceProgressBundle({version:2,chars:{'一':{studying:true,srs:{meaning:track(6),writing:track(2)}}}});
+  assert.deepEqual(plain(S.getStatusHistory()),[[today,{'一':2}]]);
+  S.setStudying('二',true,{isKanji:true}); S.gradeTrack('一','writing',false); S.setStudying('⺅',true); S.setStudying('丨',true,{isKanji:true});
+  assert.deepEqual(plain(S.getStatusHistory()),[[today,{'一':1,'二':1}]]);
+  S.setExcludedFromTests('二',true); assert.equal(S.getStatus('二'),1);
+  const bundle=plain(S.getProgressBundle()); assert.deepEqual(bundle.statusHistory,{[today]:{1:'一二'}});
+  // Earlier days stay as they were; only what differs from them is added today.
+  bundle.statusHistory={'2020-01-01':{1:'一',3:'二'},junk:{1:'三'},'2020-01-02':{1:5,7:'四',2:'zz'}};
+  S.replaceProgressBundle(bundle);
+  assert.deepEqual(plain(S.getStatusHistory()),[['2020-01-01',{'一':1,'二':3}],[today,{'二':1}]]);
+  S.setStudying('一',false);
+  assert.deepEqual(plain(S.getStatusHistory()).at(-1),[today,{'二':1,'一':0}]);
+  // A clock that moved back appends to the newest day instead of rewriting the past.
+  S.replaceProgressBundle({version:2,chars:bundle.chars,statusHistory:{'2099-01-01':{1:'一'}}});
+  assert.deepEqual(plain(S.getStatusHistory()),[['2099-01-01',{'一':1,'二':1}]]);
+});
+check('The chart replays the log into daily counts and moves', () => {
+  const log=[['2026-01-30',{'一':1,'二':2}],['2026-02-01',{'一':2,'二':0,'三':1}]];
+  const days=plain(W.ProgressChart.buildDays(log,'2026-02-02'));
+  assert.deepEqual(days.map(d=>d.date),['2026-01-30','2026-01-31','2026-02-01','2026-02-02']);
+  assert.deepEqual(days.map(d=>d.counts.slice(1)),[[1,1,0],[1,1,0],[1,1,0],[1,1,0]]);
+  assert.deepEqual(days.map(d=>d.moves.length),[0,0,3,0]);
+  assert.deepEqual(plain(W.ProgressChart.buildDays(log,'2026-02-02',c=>c==='三')).map(d=>d.counts[1]),[0,0,1,1]);
+  assert.equal(W.ProgressChart.buildDays([],today).length,0);
+});
+check('Progress lists every JLPT kanji with its status in RTK order, but not RTK', () => {
+  S.replaceProgressBundle({version:2,chars:{'一':{studying:true,excludedFromTests:true,srs:{meaning:{level:0},writing:{level:0}}}}});
+  W.ProgressView.refresh();
+  const lists=[...elements.get('progress-view').innerHTML.matchAll(/<details[^]*?<\/details>/g)].map(m=>m[0]);
+  assert.equal(lists.length,5);
+  const chars=[...lists[0].matchAll(/data-char="(.)"/gu)].map(m=>m[1]);
+  assert.equal(chars.length,79); assert.equal(chars[0],'一');
+  const numbers=chars.map(c=>dataset.getRtkNumber(c)??Infinity);
+  assert.deepEqual(numbers,[...numbers].sort((a,b)=>a-b));
+  assert.match(lists[0],/class="chip band-1 excluded"[^>]*data-char="一"/);assert.match(lists[0],/78 not studying/);
 });
 // Headings sit on the page, unstudied tiles are white, and the title and idle tabs sit on the header.
 const assertReadable = (values, label) => {

@@ -71,6 +71,10 @@ window.Srs = (() => {
     return scaled < stepsLength ? 1 : scaled < stepsLength * 2 ? 2 : 3;
   };
 
+  // Whether a track has reached one of the last two steps of the ladder, where
+  // reviews are furthest apart (30 and 60 days by default).
+  const isLongInterval = (level, stepsLength) => level > 0 && clampLevel(level, stepsLength) >= stepsLength - 1;
+
   return {
     DEFAULT_STEPS,
     MIN_STEPS,
@@ -85,6 +89,7 @@ window.Srs = (() => {
     isDue,
     grade,
     bandForLevel,
+    isLongInterval,
     newTrack,
   };
 })();
