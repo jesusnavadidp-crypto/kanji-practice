@@ -195,6 +195,16 @@
     window.ProgressView.init(dataset);
 
     refreshCounters();
+
+    // Deep links (used by the Home Screen widget): #srs opens SRS Review, #test the Practice Test.
+    const openFromHash = () => {
+      const target = (window.location?.hash || '').slice(1);
+      if (target === 'srs') openSrsReview();
+      else if (target === 'test') { showView('test'); showTestView(); }
+    };
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
+
     setInterval(() => {
       refreshCounters();
       window.ProgressView.refreshOnNewDay();
